@@ -140,6 +140,7 @@
     <Compile Include="DTOs\OperarioSimpleDTO.cs" />
     <Compile Include="DTOs\PorcentajeOperadorDTO.cs" />
     <Compile Include="DTOs\ServicioListaDTO.cs" />
+    <Compile Include="DTOs\TurnoCancelacionesDTO.cs" />
     <Compile Include="DTOs\ServicioListaGestionVehDTO.cs" />
     <Compile Include="DTOs\ServicioNominaDTO.cs" />
     <Compile Include="Entidades\AsistenciaOperario.cs" />
@@ -174,6 +175,31 @@
     <Compile Include="Presentacion\Operacion\FrmFactura.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Presentacion\Operacion\FrmActualizarEntrada.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Presentacion\Operacion\FrmActualizarEntrada.Designer.cs">
+      <DependentUpon>FrmActualizarEntrada.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Presentacion\Operacion\FrmCancelarServicio.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Presentacion\Operacion\FrmCancelarServicio.Designer.cs">
+      <DependentUpon>FrmCancelarServicio.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Presentacion\Operacion\FrmHistorialCancelaciones.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Presentacion\Operacion\FrmHistorialCancelaciones.Designer.cs">
+      <DependentUpon>FrmHistorialCancelaciones.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Presentacion\Operacion\FrmMensajeWhatsApp.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Presentacion\Operacion\FrmMensajeWhatsApp.Designer.cs">
+      <DependentUpon>FrmMensajeWhatsApp.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Presentacion\Operacion\WhatsAppUrlLauncher.cs" />
     <Compile Include="Presentacion\Administracion\FrmAperturaCaja.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -255,11 +281,21 @@
     <Compile Include="Presentacion\Administracion\Operarios\FrmValeOperario.Designer.cs">
       <DependentUpon>FrmValeOperario.cs</DependentUpon>
     </Compile>
+    <Compile Include="Presentacion\FormularioConTema.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Presentacion\Principal\FrmDashboard.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Presentacion\Principal\FrmDashboard.Designer.cs">
       <DependentUpon>FrmDashboard.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Presentacion\Principal\VehiculoCard.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Presentacion\Principal\DashboardActionRouting.cs" />
+    <Compile Include="Presentacion\Principal\VehiculoCard.Designer.cs">
+      <DependentUpon>VehiculoCard.cs</DependentUpon>
     </Compile>
     <Compile Include="Presentacion\Principal\FrmPrincipal.cs">
       <SubType>Form</SubType>
@@ -388,7 +424,6 @@
   <Import Project="packages\SQLitePCLRaw.lib.e_sqlite3.3.53.3\build\net471\SQLitePCLRaw.lib.e_sqlite3.targets" Condition="Exists('packages\SQLitePCLRaw.lib.e_sqlite3.3.53.3\build\net471\SQLitePCLRaw.lib.e_sqlite3.targets')" />
   <Import Project="packages\SourceGear.sqlite3.3.53.4\build\net471\SourceGear.sqlite3.targets" Condition="Exists('packages\SourceGear.sqlite3.3.53.4\build\net471\SourceGear.sqlite3.targets')" />
   <Target Name="CopySqliteNativeLibrary" AfterTargets="Build">
-    <Copy SourceFiles="$(MSBuildProjectDirectory)\packages\SQLitePCLRaw.lib.e_sqlite3.3.53.3\runtimes\win-x64\native\e_sqlite3.dll"
-          DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\packages\SQLitePCLRaw.lib.e_sqlite3.3.53.3\runtimes\win-x64\native\e_sqlite3.dll" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
   </Target>
 </Project>

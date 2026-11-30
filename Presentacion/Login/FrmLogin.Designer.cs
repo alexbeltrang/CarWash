@@ -2,7 +2,7 @@
 
 namespace CarWash.Presentacion.Login
 {
-    partial class FrmLogin : Form
+    partial class FrmLogin : CarWash.Presentacion.FormularioConTema
 
     {
         private System.ComponentModel.IContainer components = null;

@@ -30,6 +30,15 @@ namespace CarWash.Controladores
                 case "STALE_IMPACT": return "El impacto cambio. Consulte otra vez y confirme nuevamente.";
                 case "FACTURA_EMITIDA": return "El turno tiene factura emitida. No se permite corregir o borrar.";
                 case "DEPENDENCY_LOCKED": return "Hay dependencias activas, inciertas o de nomina. No se permite continuar.";
+                case "PAYMENT_EXISTS": return "No se puede cancelar el servicio porque el turno ya tiene pagos registrados.";
+                case "LAST_ACTIVE_SERVICE": return "No se puede cancelar el ultimo servicio activo del turno.";
+                case "SERVICE_ALREADY_CANCELLED": return "El servicio seleccionado ya fue cancelado. Actualice el dashboard.";
+                case "SERVICE_NOT_FOUND": return "No se encontro el servicio seleccionado.";
+                case "SERVICE_PRICE_INVALID": return "No se pudo recalcular el turno. Verifique la configuracion de precios.";
+                case "TURN_ALREADY_CANCELLED": return "El turno ya fue cancelado y no admite nuevas operaciones.";
+                case "TURN_NOT_ACTIVE": return "El turno no tiene servicios activos para cancelar.";
+                case "TURN_NOT_IN_PROCESS": return "El vehiculo ya no esta en proceso. Actualice el dashboard.";
+                case "OBSERVATION_REQUIRED": return "Ingrese una observación para justificar la cancelación.";
                 case "CAJA_CERRADA": return "La caja esta cerrada.";
                 case "REVISION_SOLO_CORRECCION": return "La jornada historica solo admite correcciones de operaciones existentes.";
                 case "CAJA_YA_ABIERTA": return "Ya existe una caja abierta.";
@@ -82,6 +91,8 @@ namespace CarWash.Controladores
         public Task<CajaResultadoDTO> GastoAsync(int id, CajaGastoDTO command, CancellationToken token) => CommandAsync("api/CajaDiaria/" + id + "/gastos", command, token);
         public Task<CajaResultadoDTO> ValeAsync(int id, CajaValeDTO command, CancellationToken token) => CommandAsync("api/CajaDiaria/" + id + "/vales", command, token);
         public Task<CajaResultadoDTO> OperarioAsync(int id, CajaOperarioDTO command, CancellationToken token) => CommandAsync("api/Turnos/" + id + "/operario", command, token);
+        public Task<CajaResultadoDTO> ActualizarEntradaAsync(int id, CajaEntradaDTO command, CancellationToken token) =>
+            CommandAsync("api/Turnos/" + id + "/entrada", command, token);
         public async Task<CajaPaginaDTO<CajaMovimientoDTO>> MovimientosAsync(int id, int pagina, CancellationToken token) =>
             await SendAsync<CajaPaginaDTO<CajaMovimientoDTO>>(HttpMethod.Get, "api/CajaDiaria/" + id + "/movimientos?pagina=" + pagina + "&tamanoPagina=50", null, token) ?? throw new IOException("Movimientos no disponibles.");
         public async Task<CajaImpactoDTO> ImpactoAsync(int id, bool turno, CancellationToken token)
@@ -99,6 +110,17 @@ namespace CarWash.Controladores
             if (result == null || result.IdTurno != id || result.IdCajaOrigen <= 0 || result.SaldoPendiente < 0) throw new IOException("Saldo no verificable.");
             return result;
         }
+        public async Task<List<ServicioListaDTO>> ServiciosPorTurnoAsync(int idTurno, CancellationToken token) =>
+            await SendAsync<List<ServicioListaDTO>>(HttpMethod.Get,
+                "api/Servicios/ServiciosPorTurno?idTurno=" + idTurno, null, token)
+                ?? throw new IOException("Servicios activos no disponibles.");
+        public Task CancelarTurnoAsync(long idTurnoServicio, string observacion, CancellationToken token) =>
+            SendNoContentAsync("api/TurnoServicios/" + idTurnoServicio, new { Observacion = observacion }, token);
+        public async Task<TurnoCancelacionesPaginaDTO> CancelacionesAsync(
+            int page, int pageSize, CancellationToken token) =>
+            await SendAsync<TurnoCancelacionesPaginaDTO>(HttpMethod.Get,
+                "api/TurnoServicios/Cancelaciones?page=" + page + "&pageSize=" + pageSize, null, token)
+                ?? throw new IOException("Historial de cancelaciones no disponible.");
 
         public static string Categoria(string name)
         {
@@ -159,14 +181,49 @@ namespace CarWash.Controladores
                     }
                     if (!response.IsSuccessStatusCode)
                     {
-                        string code = response.StatusCode == HttpStatusCode.Forbidden ? "ADMIN_REQUIRED" : "CAJA_UNAVAILABLE";
-                        try { code = JObject.Parse(text).Value<string>("code") ?? code; } catch (JsonException) { }
+                        var code = ReadErrorCode(response.StatusCode, text);
                         throw new CajaHttpException((int)response.StatusCode, code);
                     }
                     try { return JsonConvert.DeserializeObject<T>(text, Settings) ?? throw new IOException("Respuesta de caja no valida."); }
                     catch (JsonException) { throw new IOException("Respuesta de caja no valida."); }
                 }
             }
+        }
+
+        private Task SendNoContentAsync(string path, CancellationToken token) =>
+            SendNoContentAsync(path, null, token);
+
+        private async Task SendNoContentAsync(string path, object? data, CancellationToken token)
+            {
+                using (var request = new HttpRequestMessage(HttpMethod.Delete, baseUrl + "/" + path))
+                {
+                    clsConnection.AddSessionCredential(request);
+                    if (data != null)
+                        request.Content = new StringContent(JsonConvert.SerializeObject(data), Encoding.UTF8, "application/json");
+                    using (var response = await Client.SendAsync(request, token))
+                    {
+                        if (response.StatusCode == HttpStatusCode.Unauthorized)
+                        {
+                            clsConnection.SetApiSession(null, baseUrl, false);
+                            throw new CajaHttpException(401, "SESSION_REQUIRED");
+                        }
+                        if (!response.IsSuccessStatusCode)
+                        {
+                            var text = await response.Content.ReadAsStringAsync();
+                            if (text.Length > 16_000_000) throw new IOException("Respuesta de servicio no valida.");
+                            throw new CajaHttpException((int)response.StatusCode, ReadErrorCode(response.StatusCode, text));
+                        }
+                        if (response.StatusCode != HttpStatusCode.NoContent)
+                            throw new IOException("La cancelacion no fue confirmada por el servidor.");
+                    }
+                }
+        }
+
+        internal static string ReadErrorCode(HttpStatusCode status, string text)
+        {
+            var code = status == HttpStatusCode.Forbidden ? "ADMIN_REQUIRED" : "CAJA_UNAVAILABLE";
+            try { code = JObject.Parse(text).Value<string>("code") ?? code; } catch (JsonException) { }
+            return code;
         }
     }
 }

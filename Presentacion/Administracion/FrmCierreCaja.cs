@@ -15,7 +15,7 @@ using System.Windows.Forms;
 
 namespace CarWash.Presentacion.Administracion
 {
-    public partial class FrmCierreCaja : Form
+    public partial class FrmCierreCaja : CarWash.Presentacion.FormularioConTema
     {
         private decimal diferencia = 0;
         private readonly CajaComandosClient comandos = new CajaComandosClient();

@@ -14,7 +14,7 @@ using System.Windows.Forms;
 
 namespace CarWash.Presentacion.Administracion
 {
-    public partial class FrmRegistroPropinasOperarios : Form
+    public partial class FrmRegistroPropinasOperarios : CarWash.Presentacion.FormularioConTema
     {
         RegistroPropinasOperariosController registroPropinasOperariosController = new RegistroPropinasOperariosController();
         CajaDiariaController cajaDiariaController = new CajaDiariaController();

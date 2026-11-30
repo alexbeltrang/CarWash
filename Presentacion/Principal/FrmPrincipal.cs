@@ -15,7 +15,7 @@ using System.Windows.Forms;
 
 namespace CarWash.Presentacion.Principal
 {
-    public partial class FrmPrincipal : Form
+    public partial class FrmPrincipal : CarWash.Presentacion.FormularioConTema
     {
         private bool readingCompany;
 
@@ -120,8 +120,8 @@ namespace CarWash.Presentacion.Principal
 
         private void cargaDashBoard()
         {
+            splitContainer1.Panel1Collapsed = true;
             AbrirFormularioEnPanel(new FrmDashboard(), splitContainer1.Panel2);
-            AbrirFormularioEnPanel(new FrmIngresoVehiculo(), splitContainer1.Panel1);
         }
 
         private async void FrmPrincipal_FormClosed(object sender, FormClosedEventArgs e)
@@ -151,7 +151,7 @@ namespace CarWash.Presentacion.Principal
         {
             formulario.TopLevel = false;
             formulario.FormBorderStyle = FormBorderStyle.None;
-            formulario.Dock = DockStyle.Left;
+            formulario.Dock = DockStyle.Fill;
 
             contenedor.Controls.Clear();
             contenedor.Controls.Add(formulario);

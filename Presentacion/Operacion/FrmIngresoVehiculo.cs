@@ -18,9 +18,9 @@ using static System.Windows.Forms.VisualStyles.VisualStyleElement.ListView;
 
 namespace CarWash.Presentacion.Operacion
 {
-    public partial class FrmIngresoVehiculo : Form
+    public partial class FrmIngresoVehiculo : CarWash.Presentacion.FormularioConTema
     {
-        CajaDiariaController cajaDiariaController = new CajaDiariaController();
+        CajaComandosClient cajaClient = new CajaComandosClient();
         TipoVehiculoController tipoVehiculoController = new TipoVehiculoController();
         ServiciosController serviciosController = new ServiciosController();
         TurnosController turnosController = new TurnosController();
@@ -30,9 +30,11 @@ namespace CarWash.Presentacion.Operacion
         decimal precioTotalServicio = 0;
         decimal precioBaseTotalServicio = 0;
 
-        CajaDiaria cajaDiaria = new CajaDiaria();
+        CajaDiaria? cajaDiaria;
         List<ServicioListaDTO> servicioCombos = new List<ServicioListaDTO>();
         List<ServicioComboDTO> servicios = new List<ServicioComboDTO>();
+        public bool CloseAfterCompletion { get; set; }
+
         public FrmIngresoVehiculo()
         {
             InitializeComponent();
@@ -88,7 +90,6 @@ namespace CarWash.Presentacion.Operacion
             EstilizarTextBox(txtValorBase);
             EstilizarTextBox(txtObservaciones);
             cargarTipoVehiculo();
-            cargaCajaDiaria();
             CargarListaCompletaServicios();
             txtPlaca.Focus();
         }
@@ -110,9 +111,16 @@ namespace CarWash.Presentacion.Operacion
             cmbTipoVehiculo.ValueMember = "idTipoVehiculo";
         }
 
-        private void cargaCajaDiaria()
+        private async Task<bool> validaCajadiariaAsync()
         {
-            var cajaDiaria = cajaDiariaController.GetCajaActiva();
+            cajaDiaria = await cajaClient.ActivaAsync(System.Threading.CancellationToken.None);
+            if (cajaDiaria == null || cajaDiaria.idCaja <= 0 || !cajaDiaria.Estado)
+            {
+                MessageBox.Show(this, "No existe caja abierta. Abra la caja antes de registrar el ingreso.",
+                    "Registro de ingreso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+            return true;
         }
 
 
@@ -148,7 +156,6 @@ namespace CarWash.Presentacion.Operacion
         private bool ValidarCampos()
         {
             bool valido = true;
-            cargaCajaDiaria();
 
             foreach (Control c in this.Controls)
             {
@@ -168,7 +175,7 @@ namespace CarWash.Presentacion.Operacion
                 }
             }
 
-            if (cmbTipoVehiculo.SelectedIndex == -1)
+            if (!(cmbTipoVehiculo.SelectedValue is int tipoVehiculo) || tipoVehiculo <= 0)
             {
                 cmbTipoVehiculo.BackColor = Color.FromArgb(255, 230, 230);
                 valido = false;
@@ -187,19 +194,6 @@ namespace CarWash.Presentacion.Operacion
             return valido;
         }
 
-
-        private bool validaCajadiaria()
-        {
-
-            bool retrono = true;
-            cargaCajaDiaria();
-            if (cajaDiaria == null)
-            {
-                MostrarToast("No existe caja abierta para el día de hoy.", Color.FromArgb(220, 53, 69));
-                retrono = false;
-            }
-            return retrono;
-        }
 
         [DllImport("Gdi32.dll", EntryPoint = "CreateRoundRectRgn")]
         private static extern IntPtr CreateRoundRectRgn(
@@ -223,48 +217,32 @@ namespace CarWash.Presentacion.Operacion
 
         private void EstilizarTextBox(TextBox txt)
         {
-            txt.BorderStyle = BorderStyle.None;
+            txt.BorderStyle = BorderStyle.FixedSingle;
             txt.BackColor = Color.White;
             txt.Font = new Font("Segoe UI", 10);
-
-            Panel linea = new Panel();
-            linea.Height = 2;
-            linea.Width = txt.Width;
-            linea.BackColor = Color.FromArgb(15, 76, 129);
-            linea.Left = txt.Left;
-            linea.Top = txt.Bottom + 1;
-
-            this.Controls.Add(linea);
-
-            txt.GotFocus += (s, e) =>
-            {
-                linea.BackColor = Color.FromArgb(40, 167, 69);
-            };
-
-            txt.LostFocus += (s, e) =>
-            {
-                linea.BackColor = Color.FromArgb(15, 76, 129);
-            };
         }
 
         private async void btnGuardar_Click(object sender, EventArgs e)
         {
+            if (!btnGuardar.Enabled) return;
             Turnos turnos = new Turnos();
             if (!ValidarCampos())
             {
-                MostrarToast("Complete todos los campos obligatorios", Color.FromArgb(220, 53, 69));
+                MessageBox.Show(this, "Complete los campos obligatorios resaltados y seleccione el tipo de vehiculo y al menos un servicio.",
+                    "Registro de ingreso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
-            else if (!validaCajadiaria())
+            if (!decimal.TryParse(txtValorBase.Text, out precioBaseTotalServicio) ||
+                !decimal.TryParse(txtValor.Text, out precioTotalServicio))
             {
+                MessageBox.Show(this, "El valor del servicio y la base de comision deben ser importes validos.",
+                    "Registro de ingreso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-
-            precioBaseTotalServicio = Convert.ToDecimal(txtValorBase.Text);
-            precioTotalServicio = Convert.ToDecimal(txtValor.Text);
-
-            turnos.NumeroTurno = GenerarTurno();
+            int idTurno = 0;
+            List<int> serviciosSeleccionados = new List<int>();
+            var serviciosElegidos = lstServiciosVehiculo.CheckedItems.Cast<ServicioListaDTO>().ToArray();
             turnos.NombreCliente = txtCliente.Text.Trim();
             turnos.NumeroCelular = txtCelular.Text.Trim();
             turnos.CorreoElectronico = txtCorreoElectronico.Text.Trim();
@@ -279,25 +257,50 @@ namespace CarWash.Presentacion.Operacion
             turnos.Estado = false;
             turnos.IdTipoVehiculo = Convert.ToInt32(cmbTipoVehiculo.SelectedValue);
             turnos.OperadorOcupado = false;
-            turnos.idCajaDiaria = cajaDiaria.idCaja;
-
-            long idTurno = turnosController.RegistrarTurno(turnos);
-            if (idTurno <= 0) return;
-
-            List<int> serviciosSeleccionados = new List<int>();
-
-            foreach (var item in lstServiciosVehiculo.CheckedItems)
+            btnGuardar.Enabled = false;
+            btnCancelar.Enabled = false;
+            try
             {
-                var servicio = (ServicioListaDTO)item;
-                TurnoServicios turnoServicios = new TurnoServicios
-                {
-                    idServicios = servicio.idServicio,
-                    IdTurno = (int)idTurno,
-                    IsDeleted = false
-                };
+                if (!await validaCajadiariaAsync() || IsDisposed) return;
+                var caja = cajaDiaria ?? throw new System.IO.IOException("No se confirmo la caja abierta.");
+                turnos.NumeroTurno = GenerarTurno();
+                turnos.idCajaDiaria = caja.idCaja;
 
-                turnosServiciosController.RegistrarTurnoServicio(turnoServicios);
-                serviciosSeleccionados.Add(servicio.idServicio);
+                idTurno = await turnosController.RegistrarTurnoAsync(turnos);
+
+                foreach (var servicio in serviciosElegidos)
+                {
+                    TurnoServicios turnoServicios = new TurnoServicios
+                    {
+                        idServicios = servicio.idServicio,
+                        IdTurno = idTurno,
+                        IsDeleted = false
+                    };
+
+                    await turnosServiciosController.RegistrarTurnoServicioAsync(turnoServicios);
+                    serviciosSeleccionados.Add(servicio.idServicio);
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException || ex is UnauthorizedAccessException ||
+                ex is System.IO.IOException || ex is Newtonsoft.Json.JsonException ||
+                ex is TaskCanceledException || ex is InvalidOperationException)
+            {
+                var detalle = ex is CajaHttpException error
+                    ? $"{error.Message}\nCodigo: {error.Code} (HTTP {error.Status})."
+                    : ex.Message;
+                MessageBox.Show(this, idTurno > 0
+                    ? $"El ingreso {idTurno} fue creado, pero no se confirmaron todos sus servicios. No registre otro ingreso; revise el turno.\n\n{detalle}"
+                    : $"No se pudo confirmar el ingreso. Revise los ingresos existentes antes de reintentar.\n\n{detalle}",
+                    "Error al guardar ingreso", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+            finally
+            {
+                if (!IsDisposed)
+                {
+                    btnGuardar.Enabled = true;
+                    btnCancelar.Enabled = true;
+                }
             }
             _ = Task.Run(() => turnosController.NotificarEmail((int)idTurno));
             MostrarToast("Ingreso registrado correctamente", Color.FromArgb(21, 101, 192));
@@ -315,7 +318,18 @@ namespace CarWash.Presentacion.Operacion
                 if (!IsDisposed) MessageBox.Show(this, "El ingreso esta guardado. No se confirmo la impresion; consulte Comprobante y retiro antes de solicitar otra copia.",
                     "Impresion pendiente de revision", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
-            finally { if (!IsDisposed) btnGuardar.Enabled = true; }
+            finally
+            {
+                if (!IsDisposed)
+                {
+                    btnGuardar.Enabled = true;
+                    if (CloseAfterCompletion)
+                    {
+                        DialogResult = DialogResult.OK;
+                        Close();
+                    }
+                }
+            }
         }
 
         private void MostrarToast(string mensaje, Color color)
@@ -350,6 +364,13 @@ namespace CarWash.Presentacion.Operacion
 
         private void btnCancelar_Click(object sender, EventArgs e)
         {
+            if (CloseAfterCompletion)
+            {
+                DialogResult = DialogResult.Cancel;
+                Close();
+                return;
+            }
+
             CLEAR();
         }
 
@@ -408,7 +429,8 @@ namespace CarWash.Presentacion.Operacion
                 turnosDiarios.Consecutivo = 1;
                 turnosDiarios.Fecha = fechaHoy;
                 nuevoConsecutivo = 1;
-                turnosDiariosController.RegistrarTurnoDiario(turnosDiarios);
+                if (turnosDiariosController.RegistrarTurnoDiario(turnosDiarios) <= 0)
+                    throw new System.IO.IOException("No se pudo generar el numero de turno.");
             }
             else
             {
@@ -417,7 +439,8 @@ namespace CarWash.Presentacion.Operacion
 
                 turnosSel.FirstOrDefault().Consecutivo = nuevoConsecutivo;
 
-                turnosDiariosController.ActualizarTurnoDiario(turnosSel.FirstOrDefault());
+                if (turnosDiariosController.ActualizarTurnoDiario(turnosSel.FirstOrDefault()) <= 0)
+                    throw new System.IO.IOException("No se pudo actualizar el consecutivo de turnos.");
             }
 
             turno = $"T-{DateTime.Today:yyyyMMdd}-{nuevoConsecutivo:000}";

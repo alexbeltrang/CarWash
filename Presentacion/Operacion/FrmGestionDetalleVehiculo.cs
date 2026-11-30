@@ -19,9 +19,11 @@ using CancellationTokenSource = System.Threading.CancellationTokenSource;
 
 namespace CarWash.Presentacion.Operacion
 {
-    public partial class FrmGestionDetalleVehiculo : Form
+    public partial class FrmGestionDetalleVehiculo : CarWash.Presentacion.FormularioConTema
     {
         private int _idTurno;
+        private readonly bool abrirAsignacionDirecta;
+        private bool asignacionConfirmada;
         decimal valorPagar = 0;
         decimal valorPagarTotal = 0;
         List<GestionVehiculosDTO> vehiculosProceso = new List<GestionVehiculosDTO>();
@@ -40,10 +42,15 @@ namespace CarWash.Presentacion.Operacion
         ServiciosController serviciosController = new ServiciosController();
         ClienteCreditoController clienteCreditoController = new ClienteCreditoController();
 
-        public FrmGestionDetalleVehiculo(int idTurno)
+        public FrmGestionDetalleVehiculo(int idTurno) : this(idTurno, false)
+        {
+        }
+
+        public FrmGestionDetalleVehiculo(int idTurno, bool abrirAsignacionDirecta)
         {
             InitializeComponent();
             _idTurno = idTurno;
+            this.abrirAsignacionDirecta = abrirAsignacionDirecta;
         }
 
         private async void FrmGestionDetalleVehiculo_Load(object sender, EventArgs e)
@@ -55,6 +62,19 @@ namespace CarWash.Presentacion.Operacion
             cargarDetalleTurnoVehiculo(_idTurno);
             cargaClienteCredito();
             await CargarFinanzasAsync(true);
+            if (abrirAsignacionDirecta)
+            {
+                if (resumen != null)
+                    await CambiarOperadorAsync();
+                else
+                    MessageBox.Show(this, estadoCobro.Text, "Cambiar operario",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                if (!IsDisposed && !asignacionConfirmada)
+                {
+                    DialogResult = DialogResult.Cancel;
+                    Close();
+                }
+            }
         }
 
         [DllImport("Gdi32.dll", EntryPoint = "CreateRoundRectRgn")]
@@ -225,6 +245,11 @@ namespace CarWash.Presentacion.Operacion
 
         private async void btnAsignarOperador_Click(object sender, EventArgs e)
         {
+            await CambiarOperadorAsync();
+        }
+
+        private async Task CambiarOperadorAsync()
+        {
             if (ocupado) return;
             if (operacionOperario != null) { await GuardarOperarioAsync(null, false); return; }
             if (validarAsignacionOperador())
@@ -239,6 +264,11 @@ namespace CarWash.Presentacion.Operacion
                     }
 
                     await GuardarOperarioAsync(frm.OperadorSeleccionadoId.Value, false);
+                    if (abrirAsignacionDirecta && asignacionConfirmada && !IsDisposed)
+                    {
+                        DialogResult = DialogResult.OK;
+                        Close();
+                    }
                 }
             }
         }
@@ -257,6 +287,7 @@ namespace CarWash.Presentacion.Operacion
                 if ((int?)result.Resultado["idTurno"] != _idTurno) throw new System.IO.IOException();
                 resumen.Revision = result.Revisiones[resumen.IdCaja];
                 operacionOperario = null;
+                if (idOperario.HasValue && !liberar) asignacionConfirmada = true;
                 estadoCobro.Text = "Cambio de operador confirmado.";
                 cargarDetalleTurnoVehiculo(_idTurno);
             }

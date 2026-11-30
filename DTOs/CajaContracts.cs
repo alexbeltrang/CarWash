@@ -78,6 +78,20 @@ namespace CarWash.DTOs
         public int? IdOperario { get; set; }
         public bool Liberar { get; set; }
     }
+    public sealed class CajaEntradaDTO : CajaComandoDTO
+    {
+        public int IdCaja { get; set; }
+        public long RevisionEsperada { get; set; }
+        public string? NombreCliente { get; set; }
+        public string? NumeroCelular { get; set; }
+        public string? CorreoElectronico { get; set; }
+        public string? Marca { get; set; }
+        public string? Observaciones { get; set; }
+        public int IdTipoVehiculo { get; set; }
+        public string Valor { get; set; } = "0";
+        public string ValorBaseComision { get; set; } = "0";
+        public int[] IdServicios { get; set; } = new int[0];
+    }
     public sealed class CajaSaldoDTO
     {
         public int IdTurno { get; set; }

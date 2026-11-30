@@ -1,4 +1,5 @@
 ﻿using CarWash.Entidades;
+using CarWash.Utilidades;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
@@ -34,28 +35,29 @@ namespace CarWash.Controladores
             _httpClient.DefaultRequestHeaders.Add("Accept", "application/json");
         }
 
-        public long RegistrarTurnoServicio(TurnoServicios turno)
+        public async Task<long> RegistrarTurnoServicioAsync(TurnoServicios turno)
         {
-            try
+            using (var request = new HttpRequestMessage(HttpMethod.Post,
+                $"{_apiBaseUrl}/api/TurnoServicios/RegistrarTurnoServicio"))
             {
-                var requestBody = JsonConvert.SerializeObject(turno);
-                var content = new StringContent(requestBody, Encoding.UTF8, "application/json");
-
-                var response = _httpClient
-                    .PostAsync($"{_apiBaseUrl}/api/TurnoServicios/RegistrarTurnoServicio", content)
-                    .GetAwaiter().GetResult();
-
-                response.EnsureSuccessStatusCode();
-
-                var json = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
-
-                var apiResponse = JsonConvert.DeserializeObject<TurnoServicios>(json);
-
-                return apiResponse?.idTunoServicios ?? 0;
-            }
-            catch (Exception ex)
-            {
-                return 0;
+                clsConnection.AddSessionCredential(request);
+                request.Content = new StringContent(JsonConvert.SerializeObject(turno), Encoding.UTF8, "application/json");
+                using (var response = await _httpClient.SendAsync(request))
+                {
+                    if (response.StatusCode == HttpStatusCode.Unauthorized)
+                    {
+                        clsConnection.SetApiSession(null, _apiBaseUrl, false);
+                        throw new UnauthorizedAccessException("La sesion vencio. Inicie sesion nuevamente.");
+                    }
+                    var json = await response.Content.ReadAsStringAsync();
+                    if (!response.IsSuccessStatusCode)
+                        throw new CajaHttpException((int)response.StatusCode,
+                            CajaComandosClient.ReadErrorCode(response.StatusCode, json));
+                    var apiResponse = JsonConvert.DeserializeObject<TurnoServicios>(json);
+                    if (apiResponse == null || apiResponse.idTunoServicios <= 0)
+                        throw new System.IO.IOException("El servidor no confirmo el servicio del ingreso.");
+                    return apiResponse.idTunoServicios;
+                }
             }
         }
     }

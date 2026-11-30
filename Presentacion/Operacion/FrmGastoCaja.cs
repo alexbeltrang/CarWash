@@ -15,7 +15,7 @@ using System.Windows.Forms;
 
 namespace CarWash.Presentacion.Operacion
 {
-    public partial class FrmGastoCaja : Form
+    public partial class FrmGastoCaja : CarWash.Presentacion.FormularioConTema
     {
         private readonly CajaComandosClient comandos = new CajaComandosClient();
         private readonly CancellationTokenSource lifetime = new CancellationTokenSource();

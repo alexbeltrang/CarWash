@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <GenerateResourceUsePreserializedResources>true</GenerateResourceUsePreserializedResources>
+  </PropertyGroup>
+  <Target Name="AddResourcesExtensionForLegacyForms" BeforeTargets="CoreResGen">
+    <ItemGroup>
+      <ReferencePathWithRefAssemblies Include="$(MSBuildToolsPath)\System.Resources.Extensions.dll" />
+    </ItemGroup>
+  </Target>
+</Project>

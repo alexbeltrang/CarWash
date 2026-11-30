@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 namespace CarWash.Presentacion.Login
 {
-    public partial class FrmLogin : Form
+    public partial class FrmLogin : CarWash.Presentacion.FormularioConTema
     {
         private readonly LoginController _controller = new LoginController();
         private readonly bool reauthentication;

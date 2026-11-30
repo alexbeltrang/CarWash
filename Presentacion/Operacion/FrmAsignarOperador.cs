@@ -14,7 +14,7 @@ using System.Windows.Forms;
 
 namespace CarWash.Presentacion.Operacion
 {
-    public partial class FrmAsignarOperador : Form
+    public partial class FrmAsignarOperador : CarWash.Presentacion.FormularioConTema
     {
         public int? OperadorSeleccionadoId { get; private set; }
         OperariosController operariosController = new OperariosController();

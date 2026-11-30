@@ -3,41 +3,33 @@ using CarWash.Database;
 using CarWash.DTOs;
 using CarWash.Entidades;
 using CarWash.Presentacion.Operacion;
-using SQLite;
 using System;
-using System.Collections;
 using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
 using System.Drawing;
 using System.Linq;
-using System.Runtime.InteropServices;
-using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
 
 namespace CarWash.Presentacion.Principal
 {
-    public partial class FrmDashboard : Form
+    public partial class FrmDashboard : CarWash.Presentacion.FormularioConTema
     {
-        private Timer timerMinuto;
+        private readonly Timer timerMinuto = new Timer();
         private bool _formDetalleAbierto = false;
-        private List<GestionVehiculosDTO> vehiculosProceso;
+        private bool _cerrandoFormulario = false;
+        private List<GestionVehiculosDTO> vehiculosProceso = new List<GestionVehiculosDTO>();
         TurnosController turnosController = new TurnosController();
+        private readonly ServiciosController serviciosController = new ServiciosController();
 
         public FrmDashboard()
         {
             InitializeComponent();
+            flpVehiculos.SizeChanged += flpVehiculos_SizeChanged;
         }
 
-        [DllImport("Gdi32.dll", EntryPoint = "CreateRoundRectRgn")]
-        private static extern IntPtr CreateRoundRectRgn(
-            int nLeftRect, int nTopRect, int nRightRect,
-            int nBottomRect, int nWidthEllipse, int nHeightEllipse);
 
-
-        private void FrmDashboard_Load(object sender, EventArgs e)
+        private async void FrmDashboard_Load(object sender, EventArgs e)
         {
             AplicarSombra(cardServicios);
             AplicarSombra(cardProceso);
@@ -49,18 +41,17 @@ namespace CarWash.Presentacion.Principal
             UIHelper.RedondearPanel(cardPromedio, 20);
             UIHelper.RedondearPanel(cardMasLento, 20);
 
-            timerMinuto = new Timer();
             timerMinuto.Interval = 10000;
             timerMinuto.Tick += TimerMinuto_Tick;
             timerMinuto.Start();
 
             // Fondo moderno claro
             this.BackColor = Color.FromArgb(245, 247, 250);
-            flpOperadores.BackColor = Color.Transparent;
 
             CargarEstadisticas();
             cargarVehiculosEnProceso();
-            CargarDashboardOperadores();
+            CargarIndicadoresDashboard();
+            await CargarTotalCancelacionesAsync();
         }
 
 
@@ -83,84 +74,134 @@ namespace CarWash.Presentacion.Principal
 
 
 
-        private void TimerMinuto_Tick(object sender, EventArgs e)
+        private async void TimerMinuto_Tick(object sender, EventArgs e)
         {
+            if (_cerrandoFormulario || IsDisposed || Disposing) return;
+
             timerMinuto.Stop();
-            CargarEstadisticas();
-            cargarVehiculosEnProceso();
-            CargarDashboardOperadores();
-            timerMinuto.Start();
+            try
+            {
+                CargarEstadisticas();
+                cargarVehiculosEnProceso();
+                CargarIndicadoresDashboard();
+                await CargarTotalCancelacionesAsync();
+            }
+            finally
+            {
+                if (!_cerrandoFormulario && !IsDisposed && !Disposing && IsHandleCreated)
+                    timerMinuto.Start();
+            }
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            _cerrandoFormulario = true;
+            timerMinuto.Stop();
+            timerMinuto.Tick -= TimerMinuto_Tick;
+            timerMinuto.Dispose();
+            base.OnFormClosing(e);
+        }
+
+        private void btnNuevoRegistro_Click(object sender, EventArgs e)
+        {
+            if (_formDetalleAbierto) return;
+            _formDetalleAbierto = true;
+            try
+            {
+                using (var form = new FrmIngresoVehiculo { CloseAfterCompletion = true })
+                {
+                    if (form.ShowDialog(this) == DialogResult.OK)
+                    {
+                        CargarEstadisticas();
+                        CargarIndicadoresDashboard();
+                        cargarVehiculosEnProceso();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "No se pudo completar el nuevo registro: " + ex.Message,
+                    "Nuevo registro", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally { _formDetalleAbierto = false; }
+        }
+
+        private void flpVehiculos_SizeChanged(object sender, EventArgs e)
+        {
+            AjustarAnchoTarjetas();
+        }
+
+        private void AjustarAnchoTarjetas()
+        {
+            var availableWidth = flpVehiculos.ClientSize.Width
+                - flpVehiculos.Padding.Horizontal
+                - SystemInformation.VerticalScrollBarWidth;
+            if (availableWidth <= 0) return;
+
+            const int minimumCardWidth = 280;
+            const int itemSpacing = 16;
+            var columns = Math.Max(1, (availableWidth + itemSpacing) / (minimumCardWidth + itemSpacing));
+            var cardWidth = Math.Max(minimumCardWidth,
+                (availableWidth - columns * itemSpacing) / columns);
+
+            flpVehiculos.SuspendLayout();
+            foreach (Control control in flpVehiculos.Controls)
+                if (control is VehiculoCard card) card.AjustarAncho(cardWidth);
+            flpVehiculos.ResumeLayout(true);
         }
 
 
         private void cargarVehiculosEnProceso()
         {
-
+            lblEstadoVehiculos.Text = "Cargando vehículos...";
+            lblEstadoVehiculos.Update();
             try
             {
                 vehiculosProceso = turnosController.VehiculosEnProceso();
 
-                llenarDataGrid(vehiculosProceso);
+                llenarTarjetas(vehiculosProceso);
             }
             catch (Exception ex)
             {
+                lblEstadoVehiculos.Text = "No se pudo actualizar la lista de vehículos.";
                 MessageBox.Show("Error cargando vehículos en proceso: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
 
-        private void llenarDataGrid(List<GestionVehiculosDTO> vehiculos)
+        private void llenarTarjetas(List<GestionVehiculosDTO> vehiculos)
         {
-            dvVehiculosProceso.SuspendLayout();
-            dvVehiculosProceso.DataSource = null;
-            dvVehiculosProceso.DataSource = vehiculos;
+            if (flpVehiculos == null) return;
+            flpVehiculos.SuspendLayout();
 
-            dvVehiculosProceso.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(248, 249, 250);
-            dvVehiculosProceso.DefaultCellStyle.Font = new Font("Segoe UI", 9);
-            dvVehiculosProceso.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(52, 152, 219);
-            dvVehiculosProceso.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
-            dvVehiculosProceso.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9, FontStyle.Bold);
+            foreach (Control control in flpVehiculos.Controls.Cast<Control>().ToList())
+            {
+                flpVehiculos.Controls.Remove(control);
+                control.Dispose();
+            }
 
-            dvVehiculosProceso.Columns["IdTurno"].Visible = false;
-            dvVehiculosProceso.Columns["Placa"].HeaderText = "Placa";
-            dvVehiculosProceso.Columns["Marca"].HeaderText = "Marca";
-            dvVehiculosProceso.Columns["NumeroOrden"].HeaderText = "# Orden";
-            dvVehiculosProceso.Columns["NombreCliente"].HeaderText = "Nombre Cliente";
-            dvVehiculosProceso.Columns["NumeroCelular"].HeaderText = "Celular";
-            dvVehiculosProceso.Columns["NumeroTurno"].HeaderText = "N° Turno";
-            dvVehiculosProceso.Columns["NumeroTurno"].Visible = false;
-            dvVehiculosProceso.Columns["FechaHoraIngreso"].HeaderText = "Fecha Ingreso";
-            dvVehiculosProceso.Columns["TipoVehiculo"].HeaderText = "Tipo Vehiculo";
-            dvVehiculosProceso.Columns["OperadorAsignado"].HeaderText = "Operador Asignado";
-            dvVehiculosProceso.Columns["ValorCliente"].HeaderText = "Valor";
-            dvVehiculosProceso.Columns["OperadorOcupado"].HeaderText = "En servicio";
-            dvVehiculosProceso.Columns["Estado"].Visible = false;
-            dvVehiculosProceso.Columns["idOperario"].Visible = false;
-            dvVehiculosProceso.Columns["Observaciones"].Visible = false;
-            dvVehiculosProceso.Columns["Valor"].Visible = false;
-            dvVehiculosProceso.Columns["ValorBaseComision"].Visible = false;
-            dvVehiculosProceso.Columns["PorcentajeComision"].Visible = false;
-            dvVehiculosProceso.ResumeLayout();
+            var filtro = txtBuscar.Text.Trim();
+            var filtrados = string.IsNullOrWhiteSpace(filtro)
+                ? vehiculos
+                : vehiculos.Where(x => !string.IsNullOrEmpty(x.Placa) &&
+                    x.Placa.IndexOf(filtro, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+
+            foreach (var vehiculo in filtrados)
+                flpVehiculos.Controls.Add(new VehiculoCard(vehiculo, EjecutarAccionVehiculo));
+
+            lblEstadoVehiculos.Text = vehiculos.Count == 0
+                ? "No hay vehículos en proceso."
+                : filtrados.Count == 0
+                    ? "No hay vehículos que coincidan con la placa."
+                    : "Vehículos en proceso: " + filtrados.Count;
+            flpVehiculos.ResumeLayout(true);
+            AjustarAnchoTarjetas();
         }
 
 
-        private void CargarDashboardOperadores()
+        private void CargarIndicadoresDashboard()
         {
-            flpOperadores.SuspendLayout();
-            flpOperadores.Controls.Clear();
-
             var lista = turnosController.DashboardOperadores();
-
-            int ranking = 1;
-
-            foreach (var item in lista)
-            {
-                Panel card = CrearTarjeta(item, ranking);
-                flpOperadores.Controls.Add(card);
-                ranking++;
-            }
-
-            // 🔥 KPIs
             lblTotalProceso.Text = "En proceso: " + lista.Count;
 
             if (lista.Count > 0)
@@ -175,124 +216,179 @@ namespace CarWash.Presentacion.Principal
                 lblPromedioTiempo.Text = "Promedio: 0 min";
                 lblMasLento.Text = "Más lento: -";
             }
-
-            flpOperadores.ResumeLayout();
-        }
-
-
-        private Panel CrearTarjeta(DashboardOperadoresDTO item, int ranking)
-        {
-            Panel panel = new Panel();
-            panel.Width = 150;
-            panel.Height = 120;
-            panel.Margin = new Padding(10);
-            panel.BackColor = ObtenerColorTiempo(item.MinutosTranscurridos);
-
-            UIHelper.RedondearPanel(panel, 15);
-
-            Label lblRanking = new Label();
-            lblRanking.Text = "#" + ranking;
-            lblRanking.Font = new Font("Segoe UI", 8, FontStyle.Bold);
-            lblRanking.ForeColor = Color.White;
-            lblRanking.Location = new Point(8, 5);
-            lblRanking.AutoSize = true;
-
-            Label lblNombre = new Label();
-            lblNombre.Text = item.NombreOperador;
-            lblNombre.Font = new Font("Segoe UI", 9, FontStyle.Bold);
-            lblNombre.ForeColor = Color.White;
-            lblNombre.Size = new Size(130, 20);
-            lblNombre.Location = new Point(8, 25);
-
-            Label lblPlaca = new Label();
-            lblPlaca.Text = "🚗 " + item.Placa;
-            lblPlaca.Font = new Font("Segoe UI", 9);
-            lblPlaca.ForeColor = Color.WhiteSmoke;
-            lblPlaca.Size = new Size(130, 20);
-            lblPlaca.Location = new Point(8, 50);
-
-            Label lblTiempo = new Label();
-            lblTiempo.Text = item.MinutosTranscurridos + " min";
-            lblTiempo.Font = new Font("Segoe UI", 11, FontStyle.Bold);
-            lblTiempo.ForeColor = Color.White;
-            lblTiempo.Size = new Size(130, 30);
-            lblTiempo.Location = new Point(8, 80);
-            lblTiempo.TextAlign = ContentAlignment.MiddleCenter;
-
-            panel.Controls.Add(lblRanking);
-            panel.Controls.Add(lblNombre);
-            panel.Controls.Add(lblPlaca);
-            panel.Controls.Add(lblTiempo);
-
-            return panel;
-        }
-        private Color ObtenerColorTiempo(int minutos)
-        {
-            if (minutos <= 30)
-                return Color.FromArgb(39, 174, 96); // Verde
-
-            if (minutos <= 60)
-                return Color.FromArgb(241, 196, 15); // Amarillo
-
-            if (minutos <= 90)
-                return Color.FromArgb(230, 126, 34); // Naranja
-
-            return Color.FromArgb(192, 57, 43); // Rojo fuerte
-        }
-
-        private void AplicarBordesRedondeados(Control control, int radio)
-        {
-            control.Region = Region.FromHrgn(
-                CreateRoundRectRgn(0, 0, control.Width, control.Height, radio, radio));
-        }
-
-        private void dvVehiculosProceso_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
-        {
-            if (e.RowIndex < 0)
-                return;
-
-            // Si ya está abierto, no permitir otro
-            if (_formDetalleAbierto)
-                return;
-
-            try
-            {
-                _formDetalleAbierto = true;
-
-                DataGridViewRow fila = dvVehiculosProceso.Rows[e.RowIndex];
-                int idTurno = Convert.ToInt32(fila.Cells["IdTurno"].Value);
-
-                using (FrmGestionDetalleVehiculo frm = new FrmGestionDetalleVehiculo(idTurno))
-                {
-                    if (frm.ShowDialog() == DialogResult.OK)
-                    {
-                        cargarVehiculosEnProceso();
-                    }
-                }
-            }
-            finally
-            {
-                _formDetalleAbierto = false;
-            }
         }
 
         private void txtBuscar_TextChanged(object sender, EventArgs e)
         {
-            string filtro = txtBuscar.Text.Trim().ToLower();
+            llenarTarjetas(vehiculosProceso ?? new List<GestionVehiculosDTO>());
+        }
 
-            if (string.IsNullOrWhiteSpace(filtro))
+        private async void lblTotalCancelaciones_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
+        {
+            if (_formDetalleAbierto) return;
+            _formDetalleAbierto = true;
+            try
             {
-                llenarDataGrid(vehiculosProceso);
+                using (var form = new FrmHistorialCancelaciones())
+                    form.ShowDialog(this);
+                await CargarTotalCancelacionesAsync();
+            }
+            finally { _formDetalleAbierto = false; }
+        }
+
+        private async Task CargarTotalCancelacionesAsync()
+        {
+            try
+            {
+                var result = await new CajaComandosClient().CancelacionesAsync(
+                    1, 1, System.Threading.CancellationToken.None);
+                EstablecerTextoHistorial("Turnos cancelados: " + result.Total + " - Ver historial");
+            }
+            catch (Exception error)
+            {
+                EstablecerTextoHistorial("Historial no disponible: " + error.Message + " - Ver historial");
+            }
+        }
+
+        private void EstablecerTextoHistorial(string text)
+        {
+            lblTotalCancelaciones.Text = text;
+            lblTotalCancelaciones.Links.Clear();
+            if (text.Length > 0) lblTotalCancelaciones.Links.Add(0, text.Length);
+        }
+
+        private async void EjecutarAccionVehiculo(GestionVehiculosDTO vehiculo, string accion)
+        {
+            if (vehiculo == null || vehiculo.IdTurno <= 0) return;
+            if (_formDetalleAbierto) return;
+            if (!DashboardActionRouting.TryParse(accion, out var action)) return;
+            if (action == DashboardVehicleAction.Exit &&
+                !DashboardActionRouting.CanExitVehicle(vehiculo.idOperario)) return;
+            _formDetalleAbierto = true;
+
+            try
+            {
+                var handlers = new DashboardActionHandlers<GestionVehiculosDTO>(
+                    exit: (selected, turnId) => Task.FromResult(
+                        AbrirFormulario(new FrmGestionDetalleVehiculo(turnId))),
+                    updateEntry: (selected, turnId) => Task.FromResult(
+                        AbrirFormulario(new FrmActualizarEntrada(turnId))),
+                    changeOperator: (selected, turnId) => Task.FromResult(
+                        AbrirFormulario(new FrmGestionDetalleVehiculo(turnId, true))),
+                    printTicket: async (selected, turnId) =>
+                    {
+                        await ImprimirTicketIngresoAsync(selected, turnId);
+                        return DashboardActionOutcome.NotApplicable;
+                    },
+                    incomingMessage: (selected, turnId) =>
+                        PrepararMensajeIngresoAsync(selected, turnId),
+                    readyMessage: (selected, turnId) => Task.FromResult(
+                        PrepararMensajeSalida(selected, turnId)),
+                    cancelService: (selected, turnId) => Task.FromResult(
+                        AbrirFormulario(new FrmCancelarServicio(turnId))));
+
+                var result = await DashboardActionRouting.DispatchAsync(
+                    vehiculo, vehiculo.IdTurno, accion, handlers);
+                if (result.Outcome == DashboardActionOutcome.Failed)
+                {
+                    var message = result.Error == null
+                        ? "No se pudo completar la acción."
+                        : "No se pudo completar la acción: " + result.Error.Message;
+                    MessageBox.Show(this, message, "Acción del vehículo",
+                        MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+
+                if (DashboardActionRouting.ShouldRefreshDashboard(action, result))
+                {
+                    cargarVehiculosEnProceso();
+                    await CargarTotalCancelacionesAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "No se pudo completar la acción: " + ex.Message,
+                    "Acción del vehículo", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally { _formDetalleAbierto = false; }
+        }
+
+        private DashboardActionOutcome PrepararMensajeSalida(
+            GestionVehiculosDTO vehiculo,
+            int turnId)
+        {
+            using (var dialog = new FrmMensajeWhatsApp(
+                vehiculo.NumeroCelular,
+                "Hola" + (string.IsNullOrWhiteSpace(vehiculo.NombreCliente) ? "" : ", " + vehiculo.NombreCliente.Trim()) +
+                ". Tu vehículo " + (vehiculo.Placa ?? "").Trim() + " está listo para ser recogido."))
+                return DashboardActionRouting.FromDialogResult(
+                    dialog.ShowDialog(this) == DialogResult.OK);
+        }
+
+        private DashboardActionOutcome AbrirFormulario(Form form)
+        {
+            using (form)
+                return DashboardActionRouting.FromDialogResult(
+                    form.ShowDialog(this) == DialogResult.OK);
+        }
+
+        private async Task ImprimirTicketIngresoAsync(GestionVehiculosDTO vehiculo, int turnId)
+        {
+            var servicios = serviciosController.ServiciosPorTurno(turnId);
+            if (servicios == null || servicios.Count == 0)
+            {
+                MessageBox.Show(this, "No se encontraron servicios para el ingreso seleccionado.",
+                    "Ticket de ingreso", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
-            var filtrados = vehiculosProceso
-                .Where(x =>
-                    (!string.IsNullOrEmpty(x.Placa) && x.Placa.ToLower().Contains(filtro))
-                )
-                .ToList();
+            var job = await new RetiroVehiculosController().ImprimirIngresoAsync(
+                turnId, servicios.Select(s => s.idServicio).ToArray(),
+                System.Threading.CancellationToken.None);
+            var status = job.Estado == "FAILED" || job.Estado == "UNKNOWN"
+                ? "No se confirmó la impresión. Consulte Comprobante y retiro."
+                : job.Estado == "SUBMITTED"
+                    ? "Solicitud enviada a " + job.Impresora + "; la salida de papel no está confirmada."
+                    : "Solicitud de impresión: " + job.Estado + ".";
+            MessageBox.Show(this, status, "Ticket de ingreso", MessageBoxButtons.OK,
+                job.Estado == "FAILED" || job.Estado == "UNKNOWN" ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+        }
 
-            llenarDataGrid(filtrados);
+        private async Task<DashboardActionOutcome> PrepararMensajeIngresoAsync(
+            GestionVehiculosDTO vehiculo,
+            int turnId)
+        {
+            var recibo = await new RetiroVehiculosController().ConsultarAsync(
+                turnId, System.Threading.CancellationToken.None);
+            if (recibo.IdTurno != turnId)
+                throw new InvalidOperationException("El recibo no corresponde al turno seleccionado.");
+
+            var empresa = EmpresaController.Actual;
+            var encabezado = empresa == null ? "" : string.Join(Environment.NewLine,
+                new[] { empresa.NombreComercial, empresa.RazonSocial,
+                    string.IsNullOrWhiteSpace(empresa.Nit) ? null : "NIT: " + empresa.Nit + "-" + empresa.DigitoVerificacion,
+                    empresa.Direccion,
+                    string.Join(" / ", new[] { empresa.Municipio, empresa.Departamento, empresa.Pais }.Where(x => !string.IsNullOrWhiteSpace(x))),
+                    string.IsNullOrWhiteSpace(empresa.Telefono) ? null : "Teléfono: " + empresa.Telefono,
+                    empresa.Correo, empresa.ResponsabilidadesTributarias }
+                    .Where(x => !string.IsNullOrWhiteSpace(x)));
+            var servicios = string.Join(Environment.NewLine,
+                recibo.Servicios.Select(s => "✅ " + s.Nombre + ": " + s.Precio.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("es-CO"))));
+            var mensaje = string.Join(Environment.NewLine + Environment.NewLine,
+                new[] { encabezado, "🚘 *RECEPCIÓN DE VEHÍCULO*",
+                    "Hola, " + (vehiculo.NombreCliente ?? "").Trim() + " 👋",
+                    "Recibimos tu vehículo.",
+                    "🔖 *Placa:* " + recibo.Placa,
+                    "🚗 *Marca:* " + (recibo.Marca ?? ""),
+                    "🧽 *Servicios autorizados*" + Environment.NewLine + servicios,
+                    "💰 *TOTAL A PAGAR: " + recibo.Total.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("es-CO")) + "*",
+                    "¡Gracias por confiar en nosotros! ✨",
+                    "🔐 *Código de retiro: " + recibo.Codigo + "*" }
+                    .Where(x => !string.IsNullOrWhiteSpace(x)));
+
+            using (var dialog = new FrmMensajeWhatsApp(vehiculo.NumeroCelular, mensaje))
+                return DashboardActionRouting.FromDialogResult(
+                    dialog.ShowDialog(this) == DialogResult.OK);
         }
 
         private void AplicarSombra(Panel panel)

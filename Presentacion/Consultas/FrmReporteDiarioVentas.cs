@@ -10,7 +10,7 @@ using System.Windows.Forms;
 
 namespace CarWash.Presentacion.Consultas
 {
-    public partial class FrmReporteDiarioVentas : Form
+    public partial class FrmReporteDiarioVentas : CarWash.Presentacion.FormularioConTema
     {
         private readonly TurnosMovimientosController turnosMovimientosController = new TurnosMovimientosController();
         private readonly CajaDiariaController cajaDiariaController = new CajaDiariaController();

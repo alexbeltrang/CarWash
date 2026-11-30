@@ -12,7 +12,7 @@ using System.Windows.Forms;
 
 namespace CarWash.Presentacion.Operacion
 {
-    public sealed partial class FrmRetiroVehiculo : Form
+    public sealed partial class FrmRetiroVehiculo : CarWash.Presentacion.FormularioConTema
     {
         private readonly RetiroVehiculosController source = new RetiroVehiculosController();
         private readonly CancellationTokenSource lifetime = new CancellationTokenSource();

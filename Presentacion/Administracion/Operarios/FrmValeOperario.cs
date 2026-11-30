@@ -15,7 +15,7 @@ using CancellationTokenSource = System.Threading.CancellationTokenSource;
 
 namespace CarWash.Presentacion.Operacion
 {
-    public partial class FrmValeOperario : Form
+    public partial class FrmValeOperario : CarWash.Presentacion.FormularioConTema
     {
         OperariosController operariosController = new OperariosController();
         private readonly CajaComandosClient comandos = new CajaComandosClient();

@@ -1,5 +1,6 @@
 ﻿using CarWash.DTOs;
 using CarWash.Entidades;
+using CarWash.Utilidades;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
@@ -93,29 +94,47 @@ namespace CarWash.Controladores
             }
         }
 
-
-        public int RegistrarTurno(Turnos turno)
+        public async Task<int> RegistrarTurnoAsync(Turnos turno)
         {
-            try
+            var body = new
             {
-                var requestBody = JsonConvert.SerializeObject(turno);
-                var content = new StringContent(requestBody, Encoding.UTF8, "application/json");
-
-                var response = _httpClient
-                    .PostAsync($"{_apiBaseUrl}/api/Turnos/RegistrarTurno", content)
-                    .GetAwaiter().GetResult();
-
-                response.EnsureSuccessStatusCode();
-
-                var json = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
-
-                var apiResponse = JsonConvert.DeserializeObject<Turnos>(json, new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
-
-                return apiResponse?.IdTurno ?? 0;
-            }
-            catch (Exception)
+                turno.NumeroTurno,
+                turno.NombreCliente,
+                turno.NumeroCelular,
+                turno.CorreoElectronico,
+                turno.Placa,
+                turno.FechaHoraIngreso,
+                turno.Marca,
+                turno.NumeroOrden,
+                turno.Valor,
+                turno.ValorBaseComision,
+                turno.Observaciones,
+                turno.IdTipoVehiculo,
+                OperadorOcupado = false,
+                turno.idCajaDiaria
+            };
+            using (var request = new HttpRequestMessage(HttpMethod.Post,
+                $"{_apiBaseUrl}/api/Turnos/RegistrarTurno"))
             {
-                return 0;
+                clsConnection.AddSessionCredential(request);
+                request.Content = new StringContent(JsonConvert.SerializeObject(body), Encoding.UTF8, "application/json");
+                using (var response = await _httpClient.SendAsync(request))
+                {
+                    if (response.StatusCode == HttpStatusCode.Unauthorized)
+                    {
+                        clsConnection.SetApiSession(null, _apiBaseUrl, false);
+                        throw new UnauthorizedAccessException("La sesion vencio. Inicie sesion nuevamente.");
+                    }
+                    var json = await response.Content.ReadAsStringAsync();
+                    if (!response.IsSuccessStatusCode)
+                        throw new CajaHttpException((int)response.StatusCode,
+                            CajaComandosClient.ReadErrorCode(response.StatusCode, json));
+                    var apiResponse = JsonConvert.DeserializeObject<Turnos>(json,
+                        new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
+                    if (apiResponse == null || apiResponse.IdTurno <= 0)
+                        throw new System.IO.IOException("El servidor no confirmo el identificador del ingreso.");
+                    return apiResponse.IdTurno;
+                }
             }
         }
 
@@ -233,24 +252,17 @@ namespace CarWash.Controladores
         }
         public List<GestionVehiculosDTO> VehiculosEnProceso()
         {
-            try
-            {
-                var response = _httpClient
-                   .GetAsync($"{_apiBaseUrl}/api/Turnos/VehiculosEnProceso")
-                   .GetAwaiter().GetResult();
+            var response = _httpClient
+               .GetAsync($"{_apiBaseUrl}/api/Turnos/VehiculosEnProceso")
+               .GetAwaiter().GetResult();
 
-                response.EnsureSuccessStatusCode();
+            response.EnsureSuccessStatusCode();
 
-                var json = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+            var json = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
 
-                var apiResponse = JsonConvert.DeserializeObject<List<GestionVehiculosDTO>>(json);
+            var apiResponse = JsonConvert.DeserializeObject<List<GestionVehiculosDTO>>(json);
 
-                return apiResponse ?? new List<GestionVehiculosDTO>();
-            }
-            catch (Exception)
-            {
-                return new List<GestionVehiculosDTO>();
-            }
+            return apiResponse ?? new List<GestionVehiculosDTO>();
         }
 
         public List<DashboardOperadoresDTO> DashboardOperadores()

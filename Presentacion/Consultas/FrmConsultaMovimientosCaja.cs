@@ -18,7 +18,7 @@ using Timer = System.Windows.Forms.Timer;
 
 namespace CarWash.Presentacion.Consultas
 {
-    public partial class FrmConsultaMovimientosCaja : Form
+    public partial class FrmConsultaMovimientosCaja : CarWash.Presentacion.FormularioConTema
     {
         private readonly CajaComandosClient comandos = new CajaComandosClient();
         private readonly CancellationTokenSource vida = new CancellationTokenSource();

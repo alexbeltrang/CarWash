@@ -11,7 +11,7 @@ using System.Windows.Forms;
 
 namespace CarWash.Presentacion.Operacion
 {
-    public sealed partial class FrmFactura : Form
+    public sealed partial class FrmFactura : CarWash.Presentacion.FormularioConTema
     {
         private readonly FacturasController source = new FacturasController();
         private readonly RetiroVehiculosController printing = new RetiroVehiculosController();

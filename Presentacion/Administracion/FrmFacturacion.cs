@@ -11,7 +11,7 @@ using System.Windows.Forms;
 
 namespace CarWash.Presentacion.Administracion
 {
-    public sealed partial class FrmFacturacion : Form
+    public sealed partial class FrmFacturacion : CarWash.Presentacion.FormularioConTema
     {
         private readonly FacturasController controller = new FacturasController();
         private readonly CancellationTokenSource lifetime = new CancellationTokenSource();
