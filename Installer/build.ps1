@@ -21,7 +21,7 @@ if (Test-Path $desktop) { Remove-Item $desktop -Recurse -Force }
 & $MSBuildPath (Join-Path $root 'CarWash.csproj') /t:Build /p:Configuration=Release /p:Platform=x64 `
     "/p:OutputPath=$desktop\" "/p:IntermediateOutputPath=$staging\obj\desktop\" /verbosity:quiet
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar el escritorio.' }
-foreach ($file in @('CarWash.exe', 'CarWash.exe.config', 'e_sqlite3.dll')) {
+foreach ($file in @('CarWash.exe', 'CarWash.exe.config', 'e_sqlite3.dll', 'System.Resources.Extensions.dll')) {
     if (-not (Test-Path (Join-Path $desktop $file))) { throw "Falta archivo del escritorio: $file" }
 }
 if ($StageDesktopOnly) { Write-Host 'Escritorio preparado en staging/desktop.'; return }

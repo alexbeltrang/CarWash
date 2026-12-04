@@ -104,6 +104,8 @@ namespace CarWash.Controladores
             DatabaseHelper.CreateOrUpdateTable<TurnosDiarios>();
             DatabaseHelper.CreateOrUpdateTable<Usuario>();
             DatabaseHelper.CreateOrUpdateTable<OperarioComisiones>();
+            DatabaseHelper.MigrarComisionesPorDia();
+            DatabaseHelper.InicializarConfiguracionNomina();
             DatabaseHelper.CreateOrUpdateTable<CajaDiaria>();
             DatabaseHelper.CreateOrUpdateTable<FormaPago>();
             DatabaseHelper.CreateOrUpdateTable<Operarios>();

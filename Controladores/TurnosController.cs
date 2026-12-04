@@ -199,11 +199,16 @@ namespace CarWash.Controladores
 
                 var apiResponse = JsonConvert.DeserializeObject<List<ServicioNominaDTO>>(json);
 
-                return apiResponse ?? new List<ServicioNominaDTO>();
+                return apiResponse ?? throw new JsonException(
+                    "La respuesta de turnos pendientes de nómina no contiene una lista.");
             }
-            catch (Exception)
+            catch (HttpRequestException error)
             {
-                return new List<ServicioNominaDTO>();
+                throw new InvalidOperationException("No se pudieron consultar los turnos pendientes de nómina.", error);
+            }
+            catch (JsonException error)
+            {
+                throw new InvalidOperationException("La respuesta de turnos pendientes de nómina no es válida.", error);
             }
         }
         public List<IngresoVehiculoDTO> HistoricoByPlaca(string placa)

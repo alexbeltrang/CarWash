@@ -86,6 +86,22 @@ namespace CarWash.Controladores
             }
         }
 
+        public List<Operarios> GetOperariosActivosOrThrow()
+        {
+            using (var response = _httpClient
+                .GetAsync($"{_apiBaseUrl}/api/Operarios/getOperariosActivos")
+                .GetAwaiter().GetResult())
+            {
+                if (response.StatusCode == HttpStatusCode.NotFound)
+                    return new List<Operarios>();
+
+                response.EnsureSuccessStatusCode();
+                var json = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+                return JsonConvert.DeserializeObject<List<Operarios>>(json)
+                    ?? throw new JsonSerializationException("La respuesta de operarios activos no contiene una lista.");
+            }
+        }
+
 
     }
 }

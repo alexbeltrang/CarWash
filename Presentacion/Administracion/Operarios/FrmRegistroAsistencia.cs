@@ -29,21 +29,42 @@ namespace CarWash.Presentacion.Administracion
 
         private void btnGuardar_Click(object sender, EventArgs e)
         {
+            if (!(cmbOperario.SelectedItem is OperariosDTO operario) || operario.idOperario <= 0)
+            {
+                MessageBox.Show(this, "Seleccione un operario antes de registrar la asistencia.",
+                    "Operario requerido", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                cmbOperario.Focus();
+                return;
+            }
+
             bool asistio = rbAsistio.Checked;
             bool autorizado = rbFaltaAutorizada.Checked;
 
-            asistenciaOperarioController.RegistrarAsistenciaOperario(new AsistenciaOperario
+            try
             {
-                idOperario = (int)cmbOperario.SelectedValue,
-                Fecha = dtpFecha.Value.Date,
-                Asistio = asistio,
-                Autorizado = autorizado,
-                Observacion = txtObservacion.Text.Trim()
-            });
+                var idAsistencia = asistenciaOperarioController.RegistrarAsistenciaOperario(new AsistenciaOperario
+                {
+                    idOperario = operario.idOperario,
+                    Fecha = dtpFecha.Value.Date,
+                    Asistio = asistio,
+                    Autorizado = autorizado,
+                    Observacion = txtObservacion.Text.Trim()
+                });
+                if (idAsistencia <= 0)
+                    throw new InvalidOperationException("El servidor no confirmó el registro de asistencia.");
 
-            MessageBox.Show("Asistencia registrada correctamente");
-            limpiaCampos();
-
+                MessageBox.Show(this, "Asistencia registrada correctamente", "Registro de asistencia",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                limpiaCampos();
+            }
+            catch (Exception error) when (error is System.Net.Http.HttpRequestException
+                || error is Newtonsoft.Json.JsonException
+                || error is InvalidOperationException
+                || error is TaskCanceledException)
+            {
+                MessageBox.Show(this, "No se pudo registrar la asistencia: " + error.Message,
+                    "Error al registrar asistencia", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
 

@@ -84,26 +84,23 @@ namespace CarWash.Controladores
 
         public int RegistrarAsistenciaOperario(AsistenciaOperario asistencia)
         {
-            try
+            if (asistencia == null || asistencia.idOperario <= 0)
+                throw new ArgumentException("Debe seleccionar un operario.", nameof(asistencia));
+
+            var requestBody = JsonConvert.SerializeObject(asistencia);
+            using (var content = new StringContent(requestBody, Encoding.UTF8, "application/json"))
+            using (var response = _httpClient
+                .PostAsync($"{_apiBaseUrl}/api/AsistenciaOperario/RegistrarAsistenciaOperario", content)
+                .GetAwaiter().GetResult())
             {
-                var requestBody = JsonConvert.SerializeObject(asistencia);
-                var content = new StringContent(requestBody, Encoding.UTF8, "application/json");
-
-                var response = _httpClient
-                    .PostAsync($"{_apiBaseUrl}/api/AsistenciaOperario/RegistrarAsistenciaOperario", content)
-                    .GetAwaiter().GetResult();
-
                 response.EnsureSuccessStatusCode();
 
                 var json = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
-
                 var apiResponse = JsonConvert.DeserializeObject<AsistenciaOperario>(json);
+                if (apiResponse == null || apiResponse.idAsistenciaOperario <= 0)
+                    throw new InvalidOperationException("El servidor devolvió una confirmación de asistencia no válida.");
 
-                return apiResponse?.idAsistenciaOperario ?? 0;
-            }
-            catch (Exception ex)
-            {
-                return 0;
+                return apiResponse.idAsistenciaOperario;
             }
         }
     }

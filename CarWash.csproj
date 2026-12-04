@@ -14,6 +14,7 @@
     <AssemblyName>CarWash</AssemblyName>
     <TargetFrameworkVersion>v4.8.1</TargetFrameworkVersion>
     <UseWinFormsOutOfProcDesigner>True</UseWinFormsOutOfProcDesigner>
+    <GenerateResourceUsePreserializedResources>true</GenerateResourceUsePreserializedResources>
     <FileAlignment>512</FileAlignment>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
     <LangVersion>latest</LangVersion>
@@ -87,6 +88,10 @@
     <Reference Include="System.Runtime.CompilerServices.Unsafe, Version=6.0.3.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
       <HintPath>packages\System.Runtime.CompilerServices.Unsafe.6.1.2\lib\net462\System.Runtime.CompilerServices.Unsafe.dll</HintPath>
     </Reference>
+    <Reference Include="System.Resources.Extensions, Version=8.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51">
+      <HintPath>packages\System.Resources.Extensions.8.0.0\lib\net462\System.Resources.Extensions.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
     <Reference Include="System.Xml.Linq" />
     <Reference Include="System.Data.DataSetExtensions" />
     <Reference Include="Microsoft.CSharp" />
@@ -110,6 +115,7 @@
     <Compile Include="Controladores\LoginController.cs" />
     <Compile Include="Controladores\OperarioComisionesController.cs" />
     <Compile Include="Controladores\OperariosController.cs" />
+    <Compile Include="Controladores\OperarioAdministracionController.cs" />
     <Compile Include="Controladores\RegistroPropinasOperariosController.cs" />
     <Compile Include="Controladores\RetiroVehiculosController.cs" />
     <Compile Include="Controladores\EmpresaController.cs" />
@@ -127,6 +133,7 @@
     <Compile Include="Database\DatabaseQueryLDB.cs" />
     <Compile Include="DTOs\ClienteCreditoDTO.cs" />
     <Compile Include="DTOs\ComisionDTO.cs" />
+    <Compile Include="DTOs\OperarioAdministracionDTO.cs" />
     <Compile Include="DTOs\ComprobanteRetiroDTO.cs" />
     <Compile Include="DTOs\EmpresaDTO.cs" />
     <Compile Include="DTOs\FacturaDTO.cs" />
@@ -140,6 +147,7 @@
     <Compile Include="DTOs\OperarioSimpleDTO.cs" />
     <Compile Include="DTOs\PorcentajeOperadorDTO.cs" />
     <Compile Include="DTOs\ServicioListaDTO.cs" />
+    <Compile Include="DTOs\ServicioAdministracionDTO.cs" />
     <Compile Include="DTOs\TurnoCancelacionesDTO.cs" />
     <Compile Include="DTOs\ServicioListaGestionVehDTO.cs" />
     <Compile Include="DTOs\ServicioNominaDTO.cs" />
@@ -170,6 +178,12 @@
     <Compile Include="Enum\FormaPago.cs" />
     <Compile Include="ModelosRespuestas\RespuestaUsuarioLogin.cs" />
     <Compile Include="Presentacion\Administracion\FrmFacturacion.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Presentacion\Administracion\FrmServiciosPorTipoVehiculo.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Presentacion\Administracion\FrmAdministracionOperarios.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Presentacion\Operacion\FrmFactura.cs">
@@ -316,6 +330,9 @@
     <Compile Include="Presentacion\Operacion\FrmFactura.Designer.cs">
       <DependentUpon>FrmFactura.cs</DependentUpon>
     </Compile>
+    <EmbeddedResource Include="Presentacion\Administracion\FrmServiciosPorTipoVehiculo.resx">
+      <DependentUpon>FrmServiciosPorTipoVehiculo.cs</DependentUpon>
+    </EmbeddedResource>
     <EmbeddedResource Include="Presentacion\Operacion\FrmFactura.resx">
       <DependentUpon>FrmFactura.cs</DependentUpon>
     </EmbeddedResource>
@@ -411,6 +428,7 @@
   <ItemGroup>
     <Content Include="splash_car_icon.ico" />
   </ItemGroup>
+  <Import Project="packages\System.Resources.Extensions.8.0.0\buildTransitive\net462\System.Resources.Extensions.targets" Condition="Exists('packages\System.Resources.Extensions.8.0.0\buildTransitive\net462\System.Resources.Extensions.targets')" />
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">
     <PropertyGroup>

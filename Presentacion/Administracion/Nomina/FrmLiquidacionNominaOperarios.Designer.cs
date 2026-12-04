@@ -40,16 +40,22 @@ namespace CarWash.Presentacion.Administracion.Nomina
             this.lblFechaFinal = new System.Windows.Forms.Label();
             this.dtpFechaFinal = new System.Windows.Forms.DateTimePicker();
             this.btnCalcular = new System.Windows.Forms.Button();
+            this.chkAplicarAjusteInasistencia = new System.Windows.Forms.CheckBox();
+            this.lblPorcentajeInasistencia = new System.Windows.Forms.Label();
+            this.nudPorcentajeInasistencia = new System.Windows.Forms.NumericUpDown();
+            this.btnGuardarConfiguracionNomina = new System.Windows.Forms.Button();
             this.dtgNominaEmpleados = new System.Windows.Forms.DataGridView();
             this.btnLiquidar = new System.Windows.Forms.Button();
+            ((System.ComponentModel.ISupportInitialize)(this.nudPorcentajeInasistencia)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.dtgNominaEmpleados)).BeginInit();
             this.SuspendLayout();
             // 
             // lblTitulo
             // 
             this.lblTitulo.AutoSize = true;
+            this.lblTitulo.BackColor = System.Drawing.Color.White;
             this.lblTitulo.Font = new System.Drawing.Font("Segoe UI", 16F, System.Drawing.FontStyle.Bold);
-            this.lblTitulo.ForeColor = System.Drawing.Color.White;
+            this.lblTitulo.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(35)))), ((int)(((byte)(49)))), ((int)(((byte)(63)))));
             this.lblTitulo.Location = new System.Drawing.Point(350, 10);
             this.lblTitulo.Name = "lblTitulo";
             this.lblTitulo.Size = new System.Drawing.Size(359, 37);
@@ -59,8 +65,9 @@ namespace CarWash.Presentacion.Administracion.Nomina
             // lblOperario
             // 
             this.lblOperario.AutoSize = true;
+            this.lblOperario.BackColor = System.Drawing.Color.White;
             this.lblOperario.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold);
-            this.lblOperario.ForeColor = System.Drawing.Color.White;
+            this.lblOperario.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(35)))), ((int)(((byte)(49)))), ((int)(((byte)(63)))));
             this.lblOperario.Location = new System.Drawing.Point(20, 80);
             this.lblOperario.Name = "lblOperario";
             this.lblOperario.Size = new System.Drawing.Size(70, 20);
@@ -79,8 +86,9 @@ namespace CarWash.Presentacion.Administracion.Nomina
             // lblFechaInicial
             // 
             this.lblFechaInicial.AutoSize = true;
+            this.lblFechaInicial.BackColor = System.Drawing.Color.White;
             this.lblFechaInicial.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold);
-            this.lblFechaInicial.ForeColor = System.Drawing.Color.White;
+            this.lblFechaInicial.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(35)))), ((int)(((byte)(49)))), ((int)(((byte)(63)))));
             this.lblFechaInicial.Location = new System.Drawing.Point(300, 80);
             this.lblFechaInicial.Name = "lblFechaInicial";
             this.lblFechaInicial.Size = new System.Drawing.Size(94, 20);
@@ -98,8 +106,9 @@ namespace CarWash.Presentacion.Administracion.Nomina
             // lblFechaFinal
             // 
             this.lblFechaFinal.AutoSize = true;
+            this.lblFechaFinal.BackColor = System.Drawing.Color.White;
             this.lblFechaFinal.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold);
-            this.lblFechaFinal.ForeColor = System.Drawing.Color.White;
+            this.lblFechaFinal.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(35)))), ((int)(((byte)(49)))), ((int)(((byte)(63)))));
             this.lblFechaFinal.Location = new System.Drawing.Point(580, 80);
             this.lblFechaFinal.Name = "lblFechaFinal";
             this.lblFechaFinal.Size = new System.Drawing.Size(86, 20);
@@ -128,18 +137,74 @@ namespace CarWash.Presentacion.Administracion.Nomina
             this.btnCalcular.UseVisualStyleBackColor = false;
             this.btnCalcular.Click += new System.EventHandler(this.btnCalcular_Click);
             // 
+            // chkAplicarAjusteInasistencia
+            // 
+            this.chkAplicarAjusteInasistencia.AutoSize = true;
+            this.chkAplicarAjusteInasistencia.BackColor = System.Drawing.Color.White;
+            this.chkAplicarAjusteInasistencia.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(35)))), ((int)(((byte)(49)))), ((int)(((byte)(63)))));
+            this.chkAplicarAjusteInasistencia.Location = new System.Drawing.Point(20, 148);
+            this.chkAplicarAjusteInasistencia.Name = "chkAplicarAjusteInasistencia";
+            this.chkAplicarAjusteInasistencia.Size = new System.Drawing.Size(207, 20);
+            this.chkAplicarAjusteInasistencia.TabIndex = 8;
+            this.chkAplicarAjusteInasistencia.Text = "Aplicar ajuste por inasistencia";
+            this.chkAplicarAjusteInasistencia.UseVisualStyleBackColor = false;
+            // 
+            // lblPorcentajeInasistencia
+            // 
+            this.lblPorcentajeInasistencia.AutoSize = true;
+            this.lblPorcentajeInasistencia.BackColor = System.Drawing.Color.White;
+            this.lblPorcentajeInasistencia.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold);
+            this.lblPorcentajeInasistencia.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(35)))), ((int)(((byte)(49)))), ((int)(((byte)(63)))));
+            this.lblPorcentajeInasistencia.Location = new System.Drawing.Point(260, 149);
+            this.lblPorcentajeInasistencia.Name = "lblPorcentajeInasistencia";
+            this.lblPorcentajeInasistencia.Size = new System.Drawing.Size(139, 20);
+            this.lblPorcentajeInasistencia.TabIndex = 9;
+            this.lblPorcentajeInasistencia.Text = "Porcentaje fijo (%)";
+            // 
+            // nudPorcentajeInasistencia
+            // 
+            this.nudPorcentajeInasistencia.DecimalPlaces = 2;
+            this.nudPorcentajeInasistencia.Increment = new decimal(new int[] {
+            25,
+            0,
+            0,
+            131072});
+            this.nudPorcentajeInasistencia.Location = new System.Drawing.Point(435, 145);
+            this.nudPorcentajeInasistencia.Minimum = new decimal(new int[] {
+            1,
+            0,
+            0,
+            131072});
+            this.nudPorcentajeInasistencia.Name = "nudPorcentajeInasistencia";
+            this.nudPorcentajeInasistencia.Size = new System.Drawing.Size(90, 22);
+            this.nudPorcentajeInasistencia.TabIndex = 10;
+            this.nudPorcentajeInasistencia.Value = new decimal(new int[] {
+            35,
+            0,
+            0,
+            0});
+            // 
+            // btnGuardarConfiguracionNomina
+            // 
+            this.btnGuardarConfiguracionNomina.Location = new System.Drawing.Point(540, 142);
+            this.btnGuardarConfiguracionNomina.Name = "btnGuardarConfiguracionNomina";
+            this.btnGuardarConfiguracionNomina.Size = new System.Drawing.Size(170, 35);
+            this.btnGuardarConfiguracionNomina.TabIndex = 11;
+            this.btnGuardarConfiguracionNomina.Text = "Guardar configuración";
+            this.btnGuardarConfiguracionNomina.UseVisualStyleBackColor = true;
+            // 
             // dtgNominaEmpleados
             // 
             this.dtgNominaEmpleados.AllowUserToAddRows = false;
             this.dtgNominaEmpleados.AllowUserToDeleteRows = false;
             this.dtgNominaEmpleados.BackgroundColor = System.Drawing.Color.White;
-            this.dtgNominaEmpleados.BorderStyle = System.Windows.Forms.BorderStyle.None;
-            dataGridViewCellStyle1.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(15)))), ((int)(((byte)(76)))), ((int)(((byte)(129)))));
+            dataGridViewCellStyle1.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(232)))), ((int)(((byte)(238)))), ((int)(((byte)(245)))));
             dataGridViewCellStyle1.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold);
-            dataGridViewCellStyle1.ForeColor = System.Drawing.Color.White;
+            dataGridViewCellStyle1.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(35)))), ((int)(((byte)(49)))), ((int)(((byte)(63)))));
             this.dtgNominaEmpleados.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle1;
             this.dtgNominaEmpleados.ColumnHeadersHeight = 29;
-            this.dtgNominaEmpleados.Location = new System.Drawing.Point(20, 158);
+            this.dtgNominaEmpleados.EnableHeadersVisualStyles = false;
+            this.dtgNominaEmpleados.Location = new System.Drawing.Point(20, 184);
             this.dtgNominaEmpleados.Name = "dtgNominaEmpleados";
             this.dtgNominaEmpleados.ReadOnly = true;
             this.dtgNominaEmpleados.RowHeadersVisible = false;
@@ -147,26 +212,27 @@ namespace CarWash.Presentacion.Administracion.Nomina
             dataGridViewCellStyle2.ForeColor = System.Drawing.Color.Black;
             this.dtgNominaEmpleados.RowsDefaultCellStyle = dataGridViewCellStyle2;
             this.dtgNominaEmpleados.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
-            this.dtgNominaEmpleados.Size = new System.Drawing.Size(960, 395);
-            this.dtgNominaEmpleados.TabIndex = 8;
+            this.dtgNominaEmpleados.Size = new System.Drawing.Size(960, 369);
+            this.dtgNominaEmpleados.TabIndex = 12;
             // 
             // btnLiquidar
             // 
             this.btnLiquidar.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(40)))), ((int)(((byte)(167)))), ((int)(((byte)(69)))));
+            this.btnLiquidar.Enabled = false;
             this.btnLiquidar.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnLiquidar.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
             this.btnLiquidar.ForeColor = System.Drawing.Color.White;
             this.btnLiquidar.Location = new System.Drawing.Point(392, 559);
             this.btnLiquidar.Name = "btnLiquidar";
             this.btnLiquidar.Size = new System.Drawing.Size(120, 35);
-            this.btnLiquidar.TabIndex = 9;
+            this.btnLiquidar.TabIndex = 13;
             this.btnLiquidar.Text = "Liquidar";
             this.btnLiquidar.UseVisualStyleBackColor = false;
             this.btnLiquidar.Click += new System.EventHandler(this.btnLiquidar_Click);
             // 
             // FrmLiquidacionNominaOperarios
             // 
-            this.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(20)))), ((int)(((byte)(90)))), ((int)(((byte)(150)))));
+            this.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(245)))), ((int)(((byte)(247)))), ((int)(((byte)(250)))));
             this.ClientSize = new System.Drawing.Size(1000, 623);
             this.Controls.Add(this.btnLiquidar);
             this.Controls.Add(this.lblTitulo);
@@ -177,11 +243,16 @@ namespace CarWash.Presentacion.Administracion.Nomina
             this.Controls.Add(this.lblFechaFinal);
             this.Controls.Add(this.dtpFechaFinal);
             this.Controls.Add(this.btnCalcular);
+            this.Controls.Add(this.chkAplicarAjusteInasistencia);
+            this.Controls.Add(this.lblPorcentajeInasistencia);
+            this.Controls.Add(this.nudPorcentajeInasistencia);
+            this.Controls.Add(this.btnGuardarConfiguracionNomina);
             this.Controls.Add(this.dtgNominaEmpleados);
             this.Name = "FrmLiquidacionNominaOperarios";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             this.Text = "Liquidación de Nómina";
             this.Load += new System.EventHandler(this.FrmLiquidacionNominaOperarios_Load);
+            ((System.ComponentModel.ISupportInitialize)(this.nudPorcentajeInasistencia)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.dtgNominaEmpleados)).EndInit();
             this.ResumeLayout(false);
             this.PerformLayout();
@@ -198,6 +269,10 @@ namespace CarWash.Presentacion.Administracion.Nomina
         private Label lblFechaFinal;
         private DateTimePicker dtpFechaFinal;
         private Button btnCalcular;
+        private CheckBox chkAplicarAjusteInasistencia;
+        private Label lblPorcentajeInasistencia;
+        private NumericUpDown nudPorcentajeInasistencia;
+        private Button btnGuardarConfiguracionNomina;
         private DataGridView dtgNominaEmpleados;
         private Button btnLiquidar;
     }
