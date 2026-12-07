@@ -19,12 +19,14 @@ namespace CarWash.Presentacion.Administracion
         private Label lblMontoInicial;
         private Label lblIngresos;
         private Label lblGastos;
+        private Label lblTotalPropinas;
         private Label lblTotalCaja;
         private Label lblDiferencia;
 
         private Label lblMontoInicialValor;
         private Label lblIngresosValor;
         private Label lblGastosValor;
+        private Label lblTotalPropinasValor;
         private Label lblTotalCajaValor;
         private Label lblDiferenciaValor;
 
@@ -81,11 +83,13 @@ namespace CarWash.Presentacion.Administracion
             this.lblMontoInicial = new System.Windows.Forms.Label();
             this.lblIngresos = new System.Windows.Forms.Label();
             this.lblGastos = new System.Windows.Forms.Label();
+            this.lblTotalPropinas = new System.Windows.Forms.Label();
             this.lblTotalCaja = new System.Windows.Forms.Label();
             this.lblDiferencia = new System.Windows.Forms.Label();
             this.lblMontoInicialValor = new System.Windows.Forms.Label();
             this.lblIngresosValor = new System.Windows.Forms.Label();
             this.lblGastosValor = new System.Windows.Forms.Label();
+            this.lblTotalPropinasValor = new System.Windows.Forms.Label();
             this.lblTotalCajaValor = new System.Windows.Forms.Label();
             this.lblDiferenciaValor = new System.Windows.Forms.Label();
             this.btnCerrarCaja = new System.Windows.Forms.Button();
@@ -137,11 +141,13 @@ namespace CarWash.Presentacion.Administracion
             this.cardResumen.Controls.Add(this.lblMontoInicial);
             this.cardResumen.Controls.Add(this.lblIngresos);
             this.cardResumen.Controls.Add(this.lblGastos);
+            this.cardResumen.Controls.Add(this.lblTotalPropinas);
             this.cardResumen.Controls.Add(this.lblTotalCaja);
             this.cardResumen.Controls.Add(this.lblDiferencia);
             this.cardResumen.Controls.Add(this.lblMontoInicialValor);
             this.cardResumen.Controls.Add(this.lblIngresosValor);
             this.cardResumen.Controls.Add(this.lblGastosValor);
+            this.cardResumen.Controls.Add(this.lblTotalPropinasValor);
             this.cardResumen.Controls.Add(this.lblTotalCajaValor);
             this.cardResumen.Controls.Add(this.lblDiferenciaValor);
             this.cardResumen.Location = new System.Drawing.Point(14, 90);
@@ -238,12 +244,18 @@ namespace CarWash.Presentacion.Administracion
             this.lblGastos.Size = new System.Drawing.Size(111, 23);
             this.lblGastos.TabIndex = 2;
             this.lblGastos.Text = "Total Gastos:";
-            // 
+            // lblTotalPropinas
+            this.lblTotalPropinas.AutoSize = true;
+            this.lblTotalPropinas.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
+            this.lblTotalPropinas.Location = new System.Drawing.Point(30, 285);
+            this.lblTotalPropinas.Name = "lblTotalPropinas";
+            this.lblTotalPropinas.Size = new System.Drawing.Size(132, 23);
+            this.lblTotalPropinas.TabIndex = 20;
+            this.lblTotalPropinas.Text = "Propinas por QR:";
             // lblTotalCaja
-            // 
             this.lblTotalCaja.AutoSize = true;
             this.lblTotalCaja.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.lblTotalCaja.Location = new System.Drawing.Point(30, 286);
+            this.lblTotalCaja.Location = new System.Drawing.Point(30, 315);
             this.lblTotalCaja.Name = "lblTotalCaja";
             this.lblTotalCaja.Size = new System.Drawing.Size(117, 23);
             this.lblTotalCaja.TabIndex = 3;
@@ -253,7 +265,7 @@ namespace CarWash.Presentacion.Administracion
             // 
             this.lblDiferencia.AutoSize = true;
             this.lblDiferencia.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.lblDiferencia.Location = new System.Drawing.Point(30, 325);
+            this.lblDiferencia.Location = new System.Drawing.Point(30, 354);
             this.lblDiferencia.Name = "lblDiferencia";
             this.lblDiferencia.Size = new System.Drawing.Size(97, 23);
             this.lblDiferencia.TabIndex = 4;
@@ -288,12 +300,19 @@ namespace CarWash.Presentacion.Administracion
             this.lblGastosValor.Size = new System.Drawing.Size(41, 23);
             this.lblGastosValor.TabIndex = 7;
             this.lblGastosValor.Text = "0.00";
-            // 
+            // lblTotalPropinasValor
+            this.lblTotalPropinasValor.AutoSize = true;
+            this.lblTotalPropinasValor.Font = new System.Drawing.Font("Segoe UI", 10F);
+            this.lblTotalPropinasValor.Location = new System.Drawing.Point(324, 285);
+            this.lblTotalPropinasValor.Name = "lblTotalPropinasValor";
+            this.lblTotalPropinasValor.Size = new System.Drawing.Size(41, 23);
+            this.lblTotalPropinasValor.TabIndex = 21;
+            this.lblTotalPropinasValor.Text = "0.00";
             // lblTotalCajaValor
             // 
             this.lblTotalCajaValor.AutoSize = true;
             this.lblTotalCajaValor.Font = new System.Drawing.Font("Segoe UI", 10F);
-            this.lblTotalCajaValor.Location = new System.Drawing.Point(324, 286);
+            this.lblTotalCajaValor.Location = new System.Drawing.Point(324, 315);
             this.lblTotalCajaValor.Name = "lblTotalCajaValor";
             this.lblTotalCajaValor.Size = new System.Drawing.Size(41, 23);
             this.lblTotalCajaValor.TabIndex = 8;
@@ -304,7 +323,7 @@ namespace CarWash.Presentacion.Administracion
             this.lblDiferenciaValor.AutoSize = true;
             this.lblDiferenciaValor.Font = new System.Drawing.Font("Segoe UI", 10F);
             this.lblDiferenciaValor.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(40)))), ((int)(((byte)(167)))), ((int)(((byte)(69)))));
-            this.lblDiferenciaValor.Location = new System.Drawing.Point(324, 325);
+            this.lblDiferenciaValor.Location = new System.Drawing.Point(324, 354);
             this.lblDiferenciaValor.Name = "lblDiferenciaValor";
             this.lblDiferenciaValor.Size = new System.Drawing.Size(41, 23);
             this.lblDiferenciaValor.TabIndex = 9;

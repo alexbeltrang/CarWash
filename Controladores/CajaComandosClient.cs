@@ -90,6 +90,7 @@ namespace CarWash.Controladores
         public Task<CajaResultadoDTO> CobrarAsync(int id, CajaCobroDTO command, CancellationToken token) => CommandAsync("api/Turnos/" + id + "/cobros", command, token);
         public Task<CajaResultadoDTO> GastoAsync(int id, CajaGastoDTO command, CancellationToken token) => CommandAsync("api/CajaDiaria/" + id + "/gastos", command, token);
         public Task<CajaResultadoDTO> ValeAsync(int id, CajaValeDTO command, CancellationToken token) => CommandAsync("api/CajaDiaria/" + id + "/vales", command, token);
+        public Task<CajaResultadoDTO> PropinaAsync(int id, CajaPropinaDTO command, CancellationToken token) => CommandAsync("api/CajaDiaria/" + id + "/propinas", command, token);
         public Task<CajaResultadoDTO> OperarioAsync(int id, CajaOperarioDTO command, CancellationToken token) => CommandAsync("api/Turnos/" + id + "/operario", command, token);
         public Task<CajaResultadoDTO> ActualizarEntradaAsync(int id, CajaEntradaDTO command, CancellationToken token) =>
             CommandAsync("api/Turnos/" + id + "/entrada", command, token);

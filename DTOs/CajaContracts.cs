@@ -71,6 +71,13 @@ namespace CarWash.DTOs
         public int IdOperario { get; set; }
         public string Motivo { get; set; } = "";
     }
+    public sealed class CajaPropinaDTO : CajaComandoDTO
+    {
+        public long RevisionEsperada { get; set; }
+        public string Importe { get; set; } = "0";
+        public int IdOperario { get; set; }
+        public string Observaciones { get; set; } = "";
+    }
     public sealed class CajaOperarioDTO : CajaComandoDTO
     {
         public int IdCaja { get; set; }
@@ -131,7 +138,7 @@ namespace CarWash.DTOs
         public int Pagina { get; set; }
         public int TamanoPagina { get; set; }
         public long TotalCount { get; set; }
-        public List<CajaFuenteDTO> FuentesInvalidas { get; set; } = new List<CajaFuenteDTO>();
+        public List<CajaFuenteDTO>? FuentesInvalidas { get; set; } = new List<CajaFuenteDTO>();
     }
     public sealed class CajaImpactoDTO
     {
@@ -193,6 +200,8 @@ namespace CarWash.DTOs
         public decimal CreditoPendiente { get; set; }
         public List<CajaImporteDTO> GastosPorMedio { get; set; } = new List<CajaImporteDTO>();
         public List<CajaImporteDTO> ValesPorMedio { get; set; } = new List<CajaImporteDTO>();
+        public decimal PropinasTransferencia { get; set; }
+        public decimal PropinasEntregadasEfectivo { get; set; }
         public decimal EfectivoEsperado { get; set; }
         public List<string> DiscrepanciasAcumulados { get; set; } = new List<string>();
         public List<CajaFuenteDTO> FuentesInvalidas { get; set; } = new List<CajaFuenteDTO>();

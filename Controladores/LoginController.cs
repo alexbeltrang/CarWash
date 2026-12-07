@@ -99,7 +99,9 @@ namespace CarWash.Controladores
 
         public void InicializarBaseDeDatos()
         {
-            DatabaseHelper.CreateOrUpdateTable<Festivos>();
+            if (!DatabaseHelper.CreateOrUpdateTable<Festivos>())
+                throw new InvalidOperationException("No se pudo inicializar la tabla de festivos.");
+            DatabaseHelper.MigrarFechasFestivosIso();
             DatabaseHelper.CreateOrUpdateTable<Modulo>();
             DatabaseHelper.CreateOrUpdateTable<TurnosDiarios>();
             DatabaseHelper.CreateOrUpdateTable<Usuario>();

@@ -194,6 +194,60 @@ namespace CarWash.Database
             }
         }
 
+        public static int MigrarFechasFestivosIso()
+        {
+            try
+            {
+                using (var conn = GetConnection())
+                {
+                    var legacyRows = conn.Query<FestivoFechaTexto>(
+                        @"SELECT IdFestivo, CAST(Fecha AS TEXT) AS FechaTexto
+                          FROM Festivos
+                          WHERE typeof(Fecha) = 'text';");
+                    var rowsToConvert = new List<FestivoFechaNormalizada>();
+
+                    foreach (var row in legacyRows)
+                    {
+                        if (!DateTime.TryParseExact(row.FechaTexto, "yyyy-MM-dd",
+                            CultureInfo.InvariantCulture, DateTimeStyles.None, out var fecha))
+                            throw new InvalidOperationException(
+                                $"La fecha almacenada del festivo {row.IdFestivo} ('{row.FechaTexto}') "
+                                + "no tiene el formato ISO yyyy-MM-dd; no se modificó ningún registro.");
+
+                        rowsToConvert.Add(new FestivoFechaNormalizada
+                        {
+                            IdFestivo = row.IdFestivo,
+                            Ticks = fecha.Ticks
+                        });
+                    }
+
+                    if (rowsToConvert.Count == 0)
+                        return 0;
+
+                    conn.RunInTransaction(() =>
+                    {
+                        foreach (var row in rowsToConvert)
+                        {
+                            var updated = conn.Execute(
+                                @"UPDATE Festivos
+                                  SET Fecha = ?
+                                  WHERE IdFestivo = ? AND typeof(Fecha) = 'text';",
+                                row.Ticks, row.IdFestivo);
+                            if (updated != 1)
+                                throw new InvalidOperationException(
+                                    $"No se pudo normalizar la fecha del festivo {row.IdFestivo}.");
+                        }
+                    });
+                    return rowsToConvert.Count;
+                }
+            }
+            catch (SQLiteException error)
+            {
+                throw new InvalidOperationException(
+                    "No se pudieron normalizar las fechas almacenadas de los festivos.", error);
+            }
+        }
+
         public static bool Drop<T>()
         {
             try
@@ -268,6 +322,20 @@ namespace CarWash.Database
             if (type == typeof(DateTime)) return "TEXT";
 
             return "TEXT";
+        }
+
+        private sealed class FestivoFechaTexto
+        {
+            public int IdFestivo { get; set; }
+            public string FechaTexto { get; set; } = "";
+
+            public FestivoFechaTexto() { }
+        }
+
+        private sealed class FestivoFechaNormalizada
+        {
+            public int IdFestivo { get; set; }
+            public long Ticks { get; set; }
         }
     }
 }

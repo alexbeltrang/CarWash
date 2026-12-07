@@ -2,11 +2,14 @@
 using CarWash.Database;
 using CarWash.DTOs;
 using CarWash.Entidades;
+using CarWash.Utilidades;
+using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
 using System.Drawing;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -24,6 +27,7 @@ namespace CarWash.Presentacion.Administracion.Nomina
         private List<LiquidacionResultadoDTO> resultadoTodos = new List<LiquidacionResultadoDTO>();
         private bool aplicarAjusteInasistenciaGuardado;
         private decimal porcentajeInasistenciaGuardado;
+        private bool mostrandoHistorial;
 
         public FrmLiquidacionNominaOperarios()
         {
@@ -35,6 +39,8 @@ namespace CarWash.Presentacion.Administracion.Nomina
         {
             try
             {
+                if (!DatabaseHelper.CreateOrUpdateTable<LiquidacionOperario>())
+                    throw new InvalidOperationException("No se pudo preparar el almacenamiento del historial de nómina.");
                 DatabaseHelper.InicializarConfiguracionNomina();
                 aplicarAjusteInasistenciaGuardado = DatabaseHelper.ObtenerAplicarAjusteInasistencia();
                 porcentajeInasistenciaGuardado = DatabaseHelper.ObtenerPorcentajeInasistenciaNoAutorizada();
@@ -58,6 +64,7 @@ namespace CarWash.Presentacion.Administracion.Nomina
 
         private void btnCalcular_Click(object sender, EventArgs e)
         {
+            mostrandoHistorial = false;
             if (ConfiguracionLiquidacionTieneCambios())
             {
                 try
@@ -81,6 +88,7 @@ namespace CarWash.Presentacion.Administracion.Nomina
 
             resultadoTodos.Clear();
             dtgNominaEmpleados.DataSource = null;
+            btnImprimir.Enabled = false;
             btnLiquidar.Enabled = false;
 
             try
@@ -146,6 +154,189 @@ namespace CarWash.Presentacion.Administracion.Nomina
             dtgNominaEmpleados.Columns["Vales"].HeaderText = "Total Vales";
             dtgNominaEmpleados.Columns["TotalPagar"].HeaderText = "Total a Pagar";
             dtgNominaEmpleados.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.AllCells;
+            foreach (var columnName in new[]
+            {
+                nameof(LiquidacionResultadoDTO.IdLiquidacionOperario),
+                nameof(LiquidacionResultadoDTO.FechaInicial),
+                nameof(LiquidacionResultadoDTO.FechaFinal),
+                nameof(LiquidacionResultadoDTO.FechaLiquidacion),
+                nameof(LiquidacionResultadoDTO.DetalleServicios),
+                nameof(LiquidacionResultadoDTO.AjusteInasistenciaAplicado),
+                nameof(LiquidacionResultadoDTO.PorcentajeInasistenciaAplicado),
+                nameof(LiquidacionResultadoDTO.DetalleCompleto),
+                nameof(LiquidacionResultadoDTO.DisponibilidadDetalle)
+            })
+            {
+                if (dtgNominaEmpleados.Columns.Contains(columnName))
+                    dtgNominaEmpleados.Columns[columnName].Visible = mostrandoHistorial
+                        && (columnName == nameof(LiquidacionResultadoDTO.IdLiquidacionOperario)
+                            || columnName == nameof(LiquidacionResultadoDTO.FechaInicial)
+                            || columnName == nameof(LiquidacionResultadoDTO.FechaFinal)
+                            || columnName == nameof(LiquidacionResultadoDTO.FechaLiquidacion)
+                            || columnName == nameof(LiquidacionResultadoDTO.DisponibilidadDetalle));
+            }
+            if (mostrandoHistorial)
+            {
+                dtgNominaEmpleados.Columns[nameof(LiquidacionResultadoDTO.IdLiquidacionOperario)].HeaderText = "Liquidación #";
+                dtgNominaEmpleados.Columns[nameof(LiquidacionResultadoDTO.FechaInicial)].HeaderText = "Desde";
+                dtgNominaEmpleados.Columns[nameof(LiquidacionResultadoDTO.FechaFinal)].HeaderText = "Hasta";
+                dtgNominaEmpleados.Columns[nameof(LiquidacionResultadoDTO.FechaLiquidacion)].HeaderText = "Fecha liquidada";
+                dtgNominaEmpleados.Columns[nameof(LiquidacionResultadoDTO.DisponibilidadDetalle)].HeaderText = "Detalle archivado";
+                dtgNominaEmpleados.Columns[nameof(LiquidacionResultadoDTO.FechaInicial)].DefaultCellStyle.Format = "d";
+                dtgNominaEmpleados.Columns[nameof(LiquidacionResultadoDTO.FechaFinal)].DefaultCellStyle.Format = "d";
+                dtgNominaEmpleados.Columns[nameof(LiquidacionResultadoDTO.FechaLiquidacion)].DefaultCellStyle.Format = "g";
+            }
+        }
+
+        private void btnConsultarHistorial_Click(object sender, EventArgs e)
+        {
+            if (dtpFechaInicial.Value.Date > dtpFechaFinal.Value.Date)
+            {
+                MessageBox.Show("La fecha inicial no puede ser posterior a la fecha final.", "Fechas inválidas",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            mostrandoHistorial = true;
+            resultadoTodos.Clear();
+            dtgNominaEmpleados.DataSource = null;
+            btnLiquidar.Enabled = btnImprimir.Enabled = false;
+            try
+            {
+                if (!DatabaseHelper.CreateOrUpdateTable<LiquidacionOperario>())
+                    throw new InvalidOperationException("No se pudo preparar el almacenamiento del historial de nómina.");
+                var selectedOperator = Convert.ToInt32(cmbOperario.SelectedValue ?? 0);
+                using (var connection = DatabaseHelper.GetConnection())
+                {
+                    var records = connection.Query<LiquidacionOperario>("SELECT * FROM LiquidacionOperario");
+                    resultadoTodos = records
+                        .Where(row => row.FechaInicial.Date <= dtpFechaFinal.Value.Date
+                            && row.FechaFinal.Date >= dtpFechaInicial.Value.Date
+                            && (selectedOperator == 0 || row.idOperario == selectedOperator))
+                        .OrderByDescending(row => row.FechaLiquidacion)
+                        .ThenBy(row => row.idOperario)
+                        .Select(CrearResultadoHistorico)
+                        .ToList();
+                }
+
+                mostrandoHistorial = true;
+                dtgNominaEmpleados.DataSource = resultadoTodos;
+                if (resultadoTodos.Count == 0)
+                {
+                    dtgNominaEmpleados.DataSource = null;
+                    btnImprimir.Enabled = false;
+                    MessageBox.Show("No hay liquidaciones guardadas para el rango y operario seleccionados.",
+                        "Historial de nómina", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+
+                FormateaDatagrid();
+                btnLiquidar.Enabled = false;
+                btnImprimir.Enabled = true;
+            }
+            catch (Exception error)
+            {
+                mostrandoHistorial = false;
+                resultadoTodos.Clear();
+                dtgNominaEmpleados.DataSource = null;
+                btnLiquidar.Enabled = btnImprimir.Enabled = false;
+                MessageBox.Show(error.Message, "No se pudo consultar el historial de nómina",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private static LiquidacionResultadoDTO CrearResultadoHistorico(LiquidacionOperario record)
+        {
+            LiquidacionResultadoDTO result;
+            if (!string.IsNullOrWhiteSpace(record.DetalleJson))
+            {
+                result = JsonConvert.DeserializeObject<LiquidacionResultadoDTO>(record.DetalleJson)
+                    ?? throw new InvalidOperationException($"La liquidación #{record.idLiquidacionOperario} tiene un snapshot vacío.");
+                if (result.IdOperario != record.idOperario || result.TotalServicios != record.TotalServicios
+                    || Math.Abs(result.TotalFacturado - record.TotalFacturado) > 0.01m
+                    || Math.Abs(result.Comision - record.Comision) > 0.01m
+                    || Math.Abs(result.Vales - record.Vales) > 0.01m
+                    || Math.Abs(result.TotalPagar - record.TotalPagado) > 0.01m
+                    || result.DetalleServicios == null || result.DetalleServicios.Count != record.TotalServicios)
+                    throw new InvalidOperationException($"El snapshot de la liquidación #{record.idLiquidacionOperario} no coincide con sus totales guardados.");
+                result.DetalleCompleto = true;
+                result.DisponibilidadDetalle = "Detalle completo";
+            }
+            else
+            {
+                result = new LiquidacionResultadoDTO
+                {
+                    IdOperario = record.idOperario,
+                    NombreOperario = $"Operario #{record.idOperario} (nombre no archivado)",
+                    TotalServicios = record.TotalServicios,
+                    TotalFacturado = record.TotalFacturado,
+                    PorcentajeAplicado = record.TotalFacturado == 0 ? 0 : record.Comision / record.TotalFacturado * 100m,
+                    Comision = record.Comision,
+                    Vales = record.Vales,
+                    TotalPagar = record.TotalPagado,
+                    DetalleCompleto = false,
+                    DisponibilidadDetalle = "Detalle por servicio no archivado"
+                };
+            }
+
+            result.IdLiquidacionOperario = record.idLiquidacionOperario;
+            result.FechaInicial = record.FechaInicial.Date;
+            result.FechaFinal = record.FechaFinal.Date;
+            result.FechaLiquidacion = record.FechaLiquidacion == default ? null : record.FechaLiquidacion;
+            return result;
+        }
+
+        private void btnImprimir_Click(object sender, EventArgs e)
+        {
+            if (resultadoTodos.Count == 0) return;
+            try
+            {
+                var title = mostrandoHistorial ? "Historial de nómina" : "Previsualización de nómina";
+                ReportTextPrinter.Print(this, title, TextoLiquidacion());
+            }
+            catch (Exception error)
+            {
+                MessageBox.Show(error.Message, "No se pudo imprimir la nómina",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private string TextoLiquidacion()
+        {
+            var culture = CultureInfo.GetCultureInfo("es-CO");
+            var text = new StringBuilder();
+            text.AppendLine(mostrandoHistorial ? "HISTORIAL DE LIQUIDACIONES DE NÓMINA" : "PREVISUALIZACIÓN DE LIQUIDACIÓN DE NÓMINA");
+            text.AppendLine("Consulta: " + dtpFechaInicial.Value.ToString("d", culture) + " - " + dtpFechaFinal.Value.ToString("d", culture));
+            text.AppendLine("Impreso: " + DateTime.Now.ToString("g", culture));
+            foreach (var result in resultadoTodos)
+            {
+                text.AppendLine().AppendLine(new string('-', 72));
+                text.AppendLine("Liquidación: " + (result.IdLiquidacionOperario?.ToString() ?? "Sin guardar"));
+                text.AppendLine("Operario: " + result.NombreOperario);
+                text.AppendLine("Periodo: " + result.FechaInicial.ToString("d", culture) + " - " + result.FechaFinal.ToString("d", culture));
+                text.AppendLine("Fecha de pago: " + (result.FechaLiquidacion?.ToString("g", culture) ?? "Pendiente"));
+                text.AppendLine("Servicios: " + result.TotalServicios);
+                text.AppendLine("Base comisión: " + result.TotalFacturado.ToString("C2", culture));
+                text.AppendLine("Porcentaje efectivo: " + result.PorcentajeAplicado.ToString("0.##", culture) + "%");
+                text.AppendLine("Ajuste por inasistencia: " + (result.AjusteInasistenciaAplicado == true
+                    ? "Aplicado (" + result.PorcentajeInasistenciaAplicado?.ToString("0.##", culture) + "%)"
+                    : result.AjusteInasistenciaAplicado == false ? "No aplicado" : "No archivado"));
+                text.AppendLine("Comisión: " + result.Comision.ToString("C2", culture));
+                text.AppendLine("Vales: " + result.Vales.ToString("C2", culture));
+                text.AppendLine("Total pagado: " + result.TotalPagar.ToString("C2", culture));
+                text.AppendLine("Detalle: " + (result.DetalleCompleto ? "Archivado" : result.DisponibilidadDetalle));
+                if (result.DetalleCompleto)
+                {
+                    text.AppendLine("ID turno | Fecha | Base | % turno | % aplicado | Comisión | Regla");
+                    foreach (var service in result.DetalleServicios)
+                        text.AppendLine($"{service.IdTurno} | {service.FechaServicio.ToString("d", culture)} | {service.BaseComision.ToString("C2", culture)} | {service.PorcentajeTurno:0.##}% | {service.PorcentajeAplicado:0.##}% | {service.Comision.ToString("C2", culture)} | {service.ReglaAplicada}");
+                }
+                else
+                {
+                    text.AppendLine("El detalle por servicio no fue almacenado en esta liquidación anterior.");
+                }
+            }
+            return text.ToString();
         }
 
 
@@ -189,9 +380,10 @@ namespace CarWash.Presentacion.Administracion.Nomina
 
         private void PrevisualizacionCambiada(object sender, EventArgs e)
         {
+            mostrandoHistorial = false;
             resultadoTodos.Clear();
             dtgNominaEmpleados.DataSource = null;
-            btnLiquidar.Enabled = false;
+            btnLiquidar.Enabled = btnImprimir.Enabled = false;
         }
 
         private void btnGuardarConfiguracionNomina_Click(object sender, EventArgs e)
@@ -283,6 +475,8 @@ namespace CarWash.Presentacion.Administracion.Nomina
 
             decimal totalFacturado = 0;
             decimal comision = 0;
+            var ajusteInasistenciaAplicado = false;
+            var detalles = new List<DetalleServicioLiquidacionDTO>();
             foreach (var servicio in servicios)
             {
                 if (servicio.PorcentajeComision <= 0 || servicio.PorcentajeComision > 100)
@@ -291,26 +485,49 @@ namespace CarWash.Presentacion.Administracion.Nomina
 
                 var tieneFaltaEnSemana = aplicarAjusteInasistenciaGuardado
                     && semanasConFalta.Contains(LunesDeSemana(servicio.Fecha));
+                ajusteInasistenciaAplicado |= tieneFaltaEnSemana;
+                var esFestivo = festivos.Contains(servicio.Fecha.Date);
                 var porcentaje = tieneFaltaEnSemana
                     ? porcentajeInasistenciaGuardado
-                    : festivos.Contains(servicio.Fecha.Date)
+                    : esFestivo
                         ? 40m
                         : servicio.PorcentajeComision;
+                var valorComision = servicio.ValorServicio * porcentaje / 100m;
 
                 totalFacturado += servicio.ValorServicio;
-                comision += servicio.ValorServicio * porcentaje / 100m;
+                comision += valorComision;
+                detalles.Add(new DetalleServicioLiquidacionDTO
+                {
+                    IdTurno = servicio.IdTurno,
+                    FechaServicio = servicio.Fecha,
+                    BaseComision = servicio.ValorServicio,
+                    PorcentajeTurno = servicio.PorcentajeComision,
+                    PorcentajeAplicado = porcentaje,
+                    Comision = valorComision,
+                    ReglaAplicada = tieneFaltaEnSemana
+                        ? "Ajuste por inasistencia"
+                        : esFestivo ? "Festivo" : "Porcentaje del turno"
+                });
             }
 
             var vales = ObtenerVales(idOperario, fechaInicial, fechaFinal);
             return new LiquidacionResultadoDTO
             {
                 IdOperario = idOperario,
+                FechaInicial = fechaInicial.Date,
+                FechaFinal = fechaFinal.Date,
                 TotalServicios = servicios.Count,
                 TotalFacturado = totalFacturado,
                 PorcentajeAplicado = totalFacturado == 0 ? 0 : comision / totalFacturado * 100m,
                 Comision = comision,
                 Vales = vales,
                 TotalPagar = comision - vales,
+                AjusteInasistenciaAplicado = ajusteInasistenciaAplicado,
+                PorcentajeInasistenciaAplicado = ajusteInasistenciaAplicado
+                    ? porcentajeInasistenciaGuardado : (decimal?)null,
+                DetalleCompleto = true,
+                DisponibilidadDetalle = "Detalle completo",
+                DetalleServicios = detalles,
                 NombreOperario = DatabaseQueryLDB.ExecuteScalar<string>(
                     "SELECT COALESCE(Nombres,'') || ' ' || COALESCE(Apellidos,'') FROM Operarios WHERE idOperario = ?",
                     idOperario),
@@ -371,9 +588,13 @@ namespace CarWash.Presentacion.Administracion.Nomina
             try
             {
                 GuardarLiquidaciones(resultadoTodos, dtpFechaInicial.Value.Date, dtpFechaFinal.Value.Date);
-                resultadoTodos.Clear();
                 dtgNominaEmpleados.DataSource = null;
+                mostrandoHistorial = true;
+                resultadoTodos.ForEach(row => row.DisponibilidadDetalle = "Detalle completo");
+                dtgNominaEmpleados.DataSource = resultadoTodos;
+                FormateaDatagrid();
                 btnLiquidar.Enabled = false;
+                btnImprimir.Enabled = resultadoTodos.Count > 0;
                 MessageBox.Show("La liquidación se guardó y se marcaron como pagados únicamente los turnos incluidos.",
                     "Nómina liquidada", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
@@ -389,6 +610,8 @@ namespace CarWash.Presentacion.Administracion.Nomina
             DateTime fechaInicial,
             DateTime fechaFinal)
         {
+            if (!DatabaseHelper.CreateOrUpdateTable<LiquidacionOperario>())
+                throw new InvalidOperationException("No se pudo preparar el almacenamiento del historial de nómina.");
             using (var conn = DatabaseHelper.GetConnection())
             {
                 conn.RunInTransaction(() =>
@@ -399,14 +622,21 @@ namespace CarWash.Presentacion.Administracion.Nomina
                             || liquidacion.IdTurnos.Distinct().Count() != liquidacion.IdTurnos.Count)
                             throw new InvalidOperationException("La lista de turnos de la liquidación no es válida.");
 
+                        liquidacion.FechaInicial = fechaInicial.Date;
+                        liquidacion.FechaFinal = fechaFinal.Date;
+                        liquidacion.FechaLiquidacion = DateTime.Now;
+                        liquidacion.DetalleCompleto = liquidacion.DetalleServicios.Count == liquidacion.TotalServicios;
+                        liquidacion.DisponibilidadDetalle = liquidacion.DetalleCompleto ? "Detalle completo" : "Detalle incompleto";
+                        var detailJson = JsonConvert.SerializeObject(liquidacion);
                         conn.Execute(
                             @"INSERT INTO LiquidacionOperario
                                 (IdOperario, FechaInicial, FechaFinal, TotalServicios, TotalFacturado,
-                                 Comision, Vales, TotalPagado, FechaLiquidacion)
-                              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);",
+                                 Comision, Vales, TotalPagado, FechaLiquidacion, DetalleJson)
+                              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
                             liquidacion.IdOperario, fechaInicial, fechaFinal, liquidacion.TotalServicios,
                             liquidacion.TotalFacturado, liquidacion.Comision, liquidacion.Vales,
-                            liquidacion.TotalPagar, DateTime.Now);
+                            liquidacion.TotalPagar, liquidacion.FechaLiquidacion.Value, detailJson);
+                        liquidacion.IdLiquidacionOperario = conn.ExecuteScalar<int>("SELECT last_insert_rowid();");
 
                         foreach (var idTurno in liquidacion.IdTurnos)
                         {

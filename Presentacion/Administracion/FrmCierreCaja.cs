@@ -71,16 +71,20 @@ namespace CarWash.Presentacion.Administracion
                 { estado.Text = "La jornada no esta en el estado requerido. No se cambiara de caja."; return; }
                 resumen = loaded;
                 lblMontoInicialValor.Text = resumen.Apertura.ToString("N2");
-                lblIngresosValor.Text = resumen.CobrosPorMedio.Sum(row => row.Importe).ToString("N2");
+                lblIngresosValor.Text = (resumen.CobrosPorMedio.Sum(row => row.Importe) + resumen.PropinasTransferencia).ToString("N2");
                 lblGastosValor.Text = resumen.GastosPorMedio.Sum(row => row.Importe).ToString("N2");
                 lblTotalCajaValor.Text = resumen.EfectivoEsperado.ToString("N2");
                 lblIngresosEfectivo.Text = resumen.CobrosPorMedio.Where(row => row.Categoria == "EFECTIVO").Sum(row => row.Importe).ToString("N2");
-                lblIngresosTransferencia.Text = resumen.CobrosPorMedio.Where(row => row.Categoria == "TRANSFERENCIA").Sum(row => row.Importe).ToString("N2");
+                lblIngresosTransferencia.Text = (resumen.CobrosPorMedio.Where(row => row.Categoria == "TRANSFERENCIA").Sum(row => row.Importe)
+                    + resumen.PropinasTransferencia).ToString("N2");
                 lblIngresosDatafono.Text = resumen.CobrosPorMedio.Where(row => row.Categoria == "DATAFONO").Sum(row => row.Importe).ToString("N2");
                 lblVentasCredito.Text = resumen.CreditoPendiente.ToString("N2");
                 lblTotalValesOperarios.Text = resumen.ValesPorMedio.Sum(row => row.Importe).ToString("N2");
+                lblTotalPropinasValor.Text = resumen.PropinasEntregadasEfectivo.ToString("N2");
                 detalle.Rows.Clear();
                 foreach (var row in resumen.CobrosPorMedio) detalle.Rows.Add("Cobro", row.Nombre, row.Importe.ToString("N2"));
+                detalle.Rows.Add("Propina QR", "Transferencia", resumen.PropinasTransferencia.ToString("N2"));
+                detalle.Rows.Add("Propinas entregadas", "Efectivo", resumen.PropinasEntregadasEfectivo.ToString("N2"));
                 foreach (var row in resumen.GastosPorMedio) detalle.Rows.Add("Gasto", row.Nombre, row.Importe.ToString("N2"));
                 foreach (var row in resumen.ValesPorMedio) detalle.Rows.Add("Vale", row.Nombre, row.Importe.ToString("N2"));
                 foreach (var issue in resumen.FuentesInvalidas) detalle.Rows.Add(issue.Fuente, issue.Id, issue.Codigo);

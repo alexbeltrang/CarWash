@@ -11,6 +11,7 @@ namespace CarWash.Presentacion.Principal
         PrintTicket,
         IncomingMessage,
         ReadyMessage,
+        EndOfDayReminder,
         CancelService
     }
 
@@ -42,6 +43,7 @@ namespace CarWash.Presentacion.Principal
         private readonly Func<TSelection, int, Task<DashboardActionOutcome>> printTicket;
         private readonly Func<TSelection, int, Task<DashboardActionOutcome>> incomingMessage;
         private readonly Func<TSelection, int, Task<DashboardActionOutcome>> readyMessage;
+        private readonly Func<TSelection, int, Task<DashboardActionOutcome>> endOfDayReminder;
         private readonly Func<TSelection, int, Task<DashboardActionOutcome>> cancelService;
 
         internal DashboardActionHandlers(
@@ -51,6 +53,7 @@ namespace CarWash.Presentacion.Principal
             Func<TSelection, int, Task<DashboardActionOutcome>> printTicket,
             Func<TSelection, int, Task<DashboardActionOutcome>> incomingMessage,
             Func<TSelection, int, Task<DashboardActionOutcome>> readyMessage,
+            Func<TSelection, int, Task<DashboardActionOutcome>> endOfDayReminder,
             Func<TSelection, int, Task<DashboardActionOutcome>> cancelService)
         {
             this.exit = exit ?? throw new ArgumentNullException(nameof(exit));
@@ -59,6 +62,7 @@ namespace CarWash.Presentacion.Principal
             this.printTicket = printTicket ?? throw new ArgumentNullException(nameof(printTicket));
             this.incomingMessage = incomingMessage ?? throw new ArgumentNullException(nameof(incomingMessage));
             this.readyMessage = readyMessage ?? throw new ArgumentNullException(nameof(readyMessage));
+            this.endOfDayReminder = endOfDayReminder ?? throw new ArgumentNullException(nameof(endOfDayReminder));
             this.cancelService = cancelService ?? throw new ArgumentNullException(nameof(cancelService));
         }
 
@@ -81,6 +85,8 @@ namespace CarWash.Presentacion.Principal
                     return incomingMessage(selection, turnId);
                 case DashboardVehicleAction.ReadyMessage:
                     return readyMessage(selection, turnId);
+                case DashboardVehicleAction.EndOfDayReminder:
+                    return endOfDayReminder(selection, turnId);
                 case DashboardVehicleAction.CancelService:
                     return cancelService(selection, turnId);
                 default:
@@ -97,10 +103,17 @@ namespace CarWash.Presentacion.Principal
         internal const string PrintTicketKey = "imprimir";
         internal const string IncomingMessageKey = "mensaje-ingreso";
         internal const string ReadyMessageKey = "mensaje-salida";
+        internal const string EndOfDayReminderKey = "recordatorio-fin-jornada";
         internal const string CancelServiceKey = "cancelar-servicio";
 
         internal static bool CanExitVehicle(int? assignedOperatorId) =>
             assignedOperatorId.GetValueOrDefault() > 0;
+
+        internal static bool IsTurnPending(
+            int selectedTurnId,
+            int currentTurnId,
+            DateTimeOffset? deliveredAt) =>
+            selectedTurnId > 0 && selectedTurnId == currentTurnId && !deliveredAt.HasValue;
 
         internal static bool TryParse(string key, out DashboardVehicleAction action)
         {
@@ -123,6 +136,9 @@ namespace CarWash.Presentacion.Principal
                     return true;
                 case ReadyMessageKey:
                     action = DashboardVehicleAction.ReadyMessage;
+                    return true;
+                case EndOfDayReminderKey:
+                    action = DashboardVehicleAction.EndOfDayReminder;
                     return true;
                 case CancelServiceKey:
                     action = DashboardVehicleAction.CancelService;

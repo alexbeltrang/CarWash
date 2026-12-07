@@ -57,7 +57,20 @@ namespace CarWash.Presentacion.Login
                     t.Stop();
             };
             t.Start();
-            if (!reauthentication) _controller.InicializarBaseDeDatos();
+            if (!reauthentication)
+            {
+                try
+                {
+                    _controller.InicializarBaseDeDatos();
+                }
+                catch (InvalidOperationException error)
+                {
+                    btnLogin.Enabled = false;
+                    MessageBox.Show(this,
+                        "No se pudo preparar la base de datos local." + Environment.NewLine + error.Message,
+                        "Error de base de datos", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
         }
 
         private void chkMostrar_CheckedChanged(object sender, EventArgs e)

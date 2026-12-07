@@ -64,6 +64,7 @@ namespace CarWash.Presentacion.Consultas
             this.estadoAdmin = new Label();
             this.cargarCierres = new Button();
             this.verCierre = new Button();
+            this.imprimirCierre = new Button();
             this.reabrir = new Button();
             this.recerrar = new Button();
             ((System.ComponentModel.ISupportInitialize)(this.dtgMovimientos)).BeginInit();
@@ -318,6 +319,10 @@ namespace CarWash.Presentacion.Consultas
             this.verCierre.Text = "Ver version";
             this.verCierre.AutoSize = true;
             this.verCierre.Click += new System.EventHandler(this.verCierre_Click);
+            this.imprimirCierre.Name = "imprimirCierre";
+            this.imprimirCierre.Text = "Imprimir versión";
+            this.imprimirCierre.AutoSize = true;
+            this.imprimirCierre.Click += new System.EventHandler(this.imprimirCierre_Click);
             this.reabrir.Name = "reabrir";
             this.reabrir.Text = "Reabrir en revision";
             this.reabrir.AutoSize = true;
@@ -326,12 +331,12 @@ namespace CarWash.Presentacion.Consultas
             this.recerrar.Text = "Recierre historico";
             this.recerrar.AutoSize = true;
             this.recerrar.Click += new System.EventHandler(this.recerrar_Click);
-            botonesAdmin.Controls.AddRange(new Control[] { this.corregir, this.borrar, this.cargarCierres, this.verCierre, this.reabrir, this.recerrar });
+            botonesAdmin.Controls.AddRange(new Control[] { this.corregir, this.borrar, this.cargarCierres, this.verCierre, this.imprimirCierre, this.reabrir, this.recerrar });
             this.estadoAdmin.Name = "estadoAdmin";
             this.estadoAdmin.Dock = DockStyle.Fill;
             this.estadoAdmin.AutoEllipsis = true;
             this.estadoAdmin.Text = "Sin impacto confirmado.";
-            foreach (var button in new[] { this.cargarCaja, this.verImpacto, this.corregir, this.borrar, this.cargarCierres, this.verCierre, this.reabrir, this.recerrar })
+            foreach (var button in new[] { this.cargarCaja, this.verImpacto, this.corregir, this.borrar, this.cargarCierres, this.verCierre, this.imprimirCierre, this.reabrir, this.recerrar })
             {
                 button.BackColor = System.Drawing.Color.FromArgb(40, 167, 69);
                 button.ForeColor = System.Drawing.Color.White;
@@ -402,6 +407,7 @@ namespace CarWash.Presentacion.Consultas
         private Label estadoAdmin;
         private Button cargarCierres;
         private Button verCierre;
+        private Button imprimirCierre;
         private Button reabrir;
         private Button recerrar;
     }

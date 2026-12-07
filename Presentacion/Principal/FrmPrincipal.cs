@@ -42,6 +42,24 @@ namespace CarWash.Presentacion.Principal
             using (var form = new FrmAdministracionOperarios()) form.ShowDialog(this);
         }
 
+        private void AdministracionUsuariosMenu_Click(object sender, EventArgs e)
+        {
+            if (!CarWash.Utilidades.clsConnection.EsAdministrador) return;
+            using (var form = new FrmAdministracionUsuarios()) form.ShowDialog(this);
+        }
+
+        private void FestivosMenu_Click(object sender, EventArgs e)
+        {
+            if (!CarWash.Utilidades.clsConnection.EsAdministrador) return;
+            using (var form = new FrmAdministracionFestivos()) form.ShowDialog(this);
+        }
+
+        private void PlantillasWhatsAppMenu_Click(object sender, EventArgs e)
+        {
+            if (!CarWash.Utilidades.clsConnection.EsAdministrador) return;
+            using (var form = new FrmPlantillasWhatsAppManual()) form.ShowDialog(this);
+        }
+
         private async void EmpresaMenu_Click(object sender, EventArgs e)
         {
             if (!CarWash.Utilidades.clsConnection.EsAdministrador) return;
@@ -70,6 +88,7 @@ namespace CarWash.Presentacion.Principal
         private void ActualizarPermisosMenu()
         {
             mocimientosToolStripMenuItem.Enabled = CarWash.Utilidades.clsConnection.EsAdministrador;
+            historialCierresToolStripMenuItem.Enabled = CarWash.Utilidades.clsConnection.EsAdministrador;
             reporteDiarioToolStripMenuItem.Enabled = CarWash.Utilidades.clsConnection.EsAdministrador;
             empresaMenu.Enabled = CarWash.Utilidades.clsConnection.EsAdministrador;
             empresaMenu.Visible = empresaMenu.Enabled;
@@ -77,6 +96,12 @@ namespace CarWash.Presentacion.Principal
             serviciosPorVehiculoMenu.Visible = serviciosPorVehiculoMenu.Enabled =
                 CarWash.Utilidades.clsConnection.EsAdministrador;
             administracionOperariosMenu.Visible = administracionOperariosMenu.Enabled =
+                CarWash.Utilidades.clsConnection.EsAdministrador;
+            administracionUsuariosMenu.Visible = administracionUsuariosMenu.Enabled =
+                CarWash.Utilidades.clsConnection.EsAdministrador;
+            festivosToolStripMenuItem.Visible = festivosToolStripMenuItem.Enabled =
+                CarWash.Utilidades.clsConnection.EsAdministrador;
+            plantillasWhatsAppMenu.Visible = plantillasWhatsAppMenu.Enabled =
                 CarWash.Utilidades.clsConnection.EsAdministrador;
         }
 
@@ -232,6 +257,21 @@ namespace CarWash.Presentacion.Principal
                 {
                     frmApertura.ShowDialog(this);
                 }
+            }
+            else
+            {
+                formularioAbierto.BringToFront();
+            }
+        }
+
+        private void historialCierresToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            if (!CarWash.Utilidades.clsConnection.EsAdministrador) return;
+            Form formularioAbierto = Application.OpenForms["FrmHistorialCierres"];
+            if (formularioAbierto == null)
+            {
+                using (var form = new FrmHistorialCierres())
+                    form.ShowDialog(this);
             }
             else
             {

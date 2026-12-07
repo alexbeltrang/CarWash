@@ -8,5 +8,6 @@
   <ItemGroup>
     <Compile Include="..\Presentacion\Principal\DashboardActionRouting.cs" Link="DashboardActionRouting.cs" />
     <Compile Include="..\Presentacion\Operacion\WhatsAppUrlLauncher.cs" Link="WhatsAppUrlLauncher.cs" />
+    <Compile Include="..\Presentacion\Operacion\WhatsAppManualTemplateRenderer.cs" Link="WhatsAppManualTemplateRenderer.cs" />
   </ItemGroup>
 </Project>

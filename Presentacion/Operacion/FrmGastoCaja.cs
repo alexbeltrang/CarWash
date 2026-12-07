@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
 using System.Drawing;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -35,7 +36,12 @@ namespace CarWash.Presentacion.Operacion
 
         private async void btnGuardar_Click(object sender, EventArgs e)
         {
-            var answer = MessageBox.Show(this, "Confirmar gasto y medio de salida?", "Gasto de caja", MessageBoxButtons.YesNo,
+            if (pendiente == null && !validaCampos()) return;
+            var selectedMedium = pendiente == null ? MedioSeleccionado() : null;
+            var message = selectedMedium == null
+                ? "Consultar el resultado pendiente del gasto?"
+                : $"Confirmar gasto por {txtValor.Text} con medio de salida {selectedMedium.Nombre}?";
+            var answer = MessageBox.Show(this, message, "Gasto de caja", MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
             await GuardarAsync(answer == DialogResult.Yes);
         }
@@ -43,20 +49,35 @@ namespace CarWash.Presentacion.Operacion
         private async Task GuardarAsync(bool confirmacion)
         {
             if (!confirmacion || ocupado || confirmado || resumen == null) return;
-            if (pendiente == null && !validaCampos()) return;
-            pendiente = pendiente ?? new CajaGastoDTO { RevisionEsperada = resumen.Revision,
-                Importe = CajaComandosClient.Dinero(decimal.Parse(txtValor.Text)), IdFormaPagoSalida = ((CajaMedioDTO)medio.SelectedItem).IdFormaPago,
-                Concepto = txtConcepto.Text.Trim(), Observaciones = txtObservacion.Text.Trim() };
+            if (pendiente == null)
+            {
+                if (!validaCampos()) return;
+                var selectedMedium = MedioSeleccionado();
+                if (selectedMedium == null)
+                {
+                    estado.Text = "El medio de salida no coincide con la seleccion. Vuelva a elegirlo.";
+                    return;
+                }
+                pendiente = new CajaGastoDTO { RevisionEsperada = resumen.Revision,
+                    Importe = CajaComandosClient.Dinero(decimal.Parse(txtValor.Text)),
+                    IdFormaPagoSalida = selectedMedium.IdFormaPago,
+                    Concepto = txtConcepto.Text.Trim(), Observaciones = txtObservacion.Text.Trim() };
+            }
             ocupado = true;
             ActualizarControles();
             try
             {
+                var mediumId = pendiente.IdFormaPagoSalida;
                 var result = await comandos.GastoAsync(resumen.IdCaja, pendiente, lifetime.Token);
                 if (IsDisposed) return;
-                if ((int?)result.Resultado["idCaja"] != resumen.IdCaja || (int?)result.Resultado["idGasto"] is not int id || id <= 0) throw new System.IO.IOException();
+                if ((int?)result.Resultado["idCaja"] != resumen.IdCaja
+                    || (int?)result.Resultado["idFormaPagoSalida"] != mediumId
+                    || (int?)result.Resultado["idGasto"] is not int id || id <= 0)
+                    throw new System.IO.IOException("La respuesta no confirma el medio de salida enviado.");
+                var mediumName = (medio.SelectedItem as CajaMedioDTO)?.Nombre ?? $"ID {mediumId}";
                 pendiente = null;
                 confirmado = true;
-                estado.Text = "Gasto confirmado. ID " + id;
+                estado.Text = $"Gasto confirmado como {mediumName}. ID {id}";
             }
             catch (CajaHttpException error) when (error.EscrituraRechazada)
             { if (!IsDisposed) { pendiente = null; resumen = null; estado.Text = error.Message + " Consulte nuevamente."; } }
@@ -117,9 +138,20 @@ namespace CarWash.Presentacion.Operacion
             decimal amount;
             var valid = !string.IsNullOrWhiteSpace(txtConcepto.Text) && txtConcepto.Text.Trim().Length <= 500
                 && decimal.TryParse(txtValor.Text, out amount) && amount > 0 && decimal.Round(amount, 2) == amount
-                && medio.SelectedItem is CajaMedioDTO && resumen?.Estado == "ABIERTA";
-            if (!valid) estado.Text = "Revise concepto, importe positivo y medio de salida.";
+                && MedioSeleccionado() != null && resumen?.Estado == "ABIERTA";
+            if (!valid) estado.Text = "Revise concepto, importe positivo y medio Efectivo.";
             return valid;
+        }
+
+        private CajaMedioDTO? MedioSeleccionado()
+        {
+            if (medio.SelectedItem is not CajaMedioDTO selected
+                || CajaComandosClient.Categoria(selected.Nombre) != "EFECTIVO"
+                || !int.TryParse(Convert.ToString(medio.SelectedValue, CultureInfo.InvariantCulture),
+                    NumberStyles.Integer, CultureInfo.InvariantCulture, out var selectedId)
+                || selectedId != selected.IdFormaPago)
+                return null;
+            return selected;
         }
 
         private void MostrarToast(string mensaje, Color color)
@@ -166,13 +198,20 @@ namespace CarWash.Presentacion.Operacion
                 var loaded = await comandos.ResumenAsync(active.idCaja, lifetime.Token);
                 var media = await comandos.MediosAsync(lifetime.Token);
                 if (IsDisposed) return;
-                var previous = (medio.SelectedItem as CajaMedioDTO)?.IdFormaPago;
-                medio.DisplayMember = "Nombre";
-                medio.DataSource = media.Where(row => !string.Equals(row.Nombre, "Credito", StringComparison.OrdinalIgnoreCase) && !string.Equals(row.Nombre, "Crédito", StringComparison.OrdinalIgnoreCase)).ToList();
-                medio.SelectedIndex = -1;
-                if (previous != null) medio.SelectedItem = ((IEnumerable<CajaMedioDTO>)medio.DataSource).FirstOrDefault(row => row.IdFormaPago == previous);
+                var cashMedia = media.Where(row => CajaComandosClient.Categoria(row.Nombre) == "EFECTIVO").ToList();
+                if (cashMedia.Count != 1)
+                {
+                    estado.Text = cashMedia.Count == 0
+                        ? "No hay un medio Efectivo configurado. No se pueden registrar gastos."
+                        : "Hay varios medios Efectivo configurados. Solicite revisar el catalogo.";
+                    return;
+                }
+                medio.DisplayMember = nameof(CajaMedioDTO.Nombre);
+                medio.ValueMember = nameof(CajaMedioDTO.IdFormaPago);
+                medio.DataSource = cashMedia;
+                medio.SelectedIndex = 0;
                 resumen = loaded;
-                estado.Text = "Jornada abierta. Seleccione el medio de salida.";
+                estado.Text = "Jornada abierta. Los gastos se registran en efectivo.";
             }
             catch (Exception error) when (error is System.IO.IOException || error is System.Net.Http.HttpRequestException || error is OperationCanceledException || error is UnauthorizedAccessException)
             { if (!IsDisposed) estado.Text = "No se pudo consultar la caja. No se confirma ausencia."; }

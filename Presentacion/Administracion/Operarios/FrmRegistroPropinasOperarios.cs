@@ -1,27 +1,26 @@
-﻿using CarWash.Controladores;
-using CarWash.Database;
-using CarWash.DTOs;
 using CarWash.Entidades;
+using CarWash.DTOs;
+using CarWash.Controladores;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
 using System.Drawing;
+using System.Globalization;
+using System.IO;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using System.Net.Http;
 using System.Windows.Forms;
 
 namespace CarWash.Presentacion.Administracion
 {
     public partial class FrmRegistroPropinasOperarios : CarWash.Presentacion.FormularioConTema
     {
-        RegistroPropinasOperariosController registroPropinasOperariosController = new RegistroPropinasOperariosController();
-        CajaDiariaController cajaDiariaController = new CajaDiariaController();
-        OperariosController operariosController = new OperariosController();
-
-        CajaDiaria cajaDiaria = new CajaDiaria();
-        decimal valorPropinaOperario = 0;
+        private readonly CajaComandosClient comandos = new CajaComandosClient();
+        private readonly OperariosController operariosController = new OperariosController();
+        private CajaPropinaDTO? propinaPendiente;
+        private int cajaPendiente;
+        private bool ocupado;
         public FrmRegistroPropinasOperarios()
         {
             InitializeComponent();
@@ -71,41 +70,82 @@ namespace CarWash.Presentacion.Administracion
             ((TextBox)sender).SelectAll();
         }
 
-        private void btnGuardar_Click(object sender, EventArgs e)
+        private async void btnGuardar_Click(object sender, EventArgs e)
         {
-            if (validaCampos())
+            if (ocupado || (propinaPendiente == null && !validaCampos(out _, out _))) return;
+            ocupado = true;
+            ActualizarControles();
+            try
             {
-                var idoperario = Convert.ToInt32(cmbOperario.SelectedValue);
-
-                registroPropinasOperariosController.RegistrarRegistroPropinas(new RegistroPropinasOperarios
+                if (propinaPendiente == null)
                 {
-                    idOperario = idoperario,
-                    fechaRegistro = DateTime.Now,
-                    valorPropina = Convert.ToDecimal(txtValor.Text),
-                    observaciones = txtObservaciones.Text,
-                    idCaja = cajaDiaria.idCaja,
-                    isDelete = false
-                });
+                    if (!validaCampos(out var operatorId, out var amount)) return;
+                    var active = await comandos.ActivaAsync(System.Threading.CancellationToken.None);
+                    if (IsDisposed) return;
+                    if (active == null)
+                    {
+                        MostrarToast("No existe caja abierta para el día de hoy.", Color.FromArgb(220, 53, 69));
+                        return;
+                    }
+                    var summary = await comandos.ResumenAsync(active.idCaja, System.Threading.CancellationToken.None);
+                    if (IsDisposed) return;
+                    if (summary.Estado != "ABIERTA")
+                    {
+                        MostrarToast("La caja ya no está abierta. Actualice e intente nuevamente.", Color.FromArgb(220, 53, 69));
+                        return;
+                    }
+                    cajaPendiente = active.idCaja;
+                    propinaPendiente = new CajaPropinaDTO
+                    {
+                        RevisionEsperada = summary.Revision,
+                        IdOperario = operatorId,
+                        Importe = CajaComandosClient.Dinero(amount),
+                        Observaciones = txtObservaciones.Text.Trim()
+                    };
+                }
 
-                valorPropinaOperario = valorPropinaOperario + Convert.ToDecimal(txtValor.Text);
-                cajaDiaria.TotalIngresosTransferencias = valorPropinaOperario;
-
-                cajaDiariaController.ActualizarCajaDiaria(cajaDiaria);
-
-                cargaCajaDiaria();
+                var command = propinaPendiente ?? throw new IOException("No hay una propina pendiente para confirmar.");
+                await comandos.PropinaAsync(cajaPendiente, command, System.Threading.CancellationToken.None);
+                if (IsDisposed) return;
+                propinaPendiente = null;
+                cajaPendiente = 0;
                 limpiacampos();
-                MostrarToast("Propina registrada correctamente", Color.FromArgb(40, 167, 69));
+                MostrarToast("Propina QR registrada como transferencia.", Color.FromArgb(40, 167, 69));
+            }
+            catch (CajaHttpException error)
+            {
+                if (error.EscrituraRechazada)
+                {
+                    propinaPendiente = null;
+                    cajaPendiente = 0;
+                }
+                if (!IsDisposed) MostrarToast(error.Message, Color.FromArgb(220, 53, 69));
+            }
+            catch (Exception error) when (error is IOException || error is HttpRequestException || error is OperationCanceledException || error is UnauthorizedAccessException)
+            {
+                if (!IsDisposed) MostrarToast("Resultado incierto. Pulse Guardar para consultar o reintentar la misma propina.", Color.FromArgb(220, 150, 0));
+            }
+            finally
+            {
+                ocupado = false;
+                if (!IsDisposed) ActualizarControles();
             }
         }
 
-        private void cargaCajaDiaria()
+        private void ActualizarControles()
         {
-            cajaDiaria = cajaDiariaController.GetCajaActiva();
-            valorPropinaOperario = cajaDiaria.TotalIngresosTransferencias;
+            cmbOperario.Enabled = txtValor.Enabled = txtObservaciones.Enabled = !ocupado && propinaPendiente == null;
+            btnGuardar.Enabled = !ocupado;
+            btnGuardar.Text = propinaPendiente == null ? "Guardar" : "Consultar / reintentar";
         }
 
         private void btnCancelar_Click(object sender, EventArgs e)
         {
+            if (ocupado || propinaPendiente != null)
+            {
+                MostrarToast("Confirme el resultado de la propina antes de cerrar.", Color.FromArgb(220, 150, 0));
+                return;
+            }
             limpiacampos();
             this.Close();
         }
@@ -118,33 +158,28 @@ namespace CarWash.Presentacion.Administracion
         }
 
 
-        private bool validaCampos()
+        private bool validaCampos(out int operatorId, out decimal amount)
         {
-            cargaCajaDiaria();
-            if (cmbOperario.SelectedIndex == 0)
+            operatorId = 0;
+            amount = 0;
+            if (cmbOperario.SelectedItem is not OperariosDTO operario || operario.idOperario <= 0)
             {
                 MostrarToast("Seleccione un operador.", Color.FromArgb(220, 53, 69));
                 return false;
             }
-            else if (string.IsNullOrEmpty(txtValor.Text))
+            if (!decimal.TryParse(txtValor.Text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out amount)
+                || amount <= 0 || decimal.Round(amount, 2) != amount)
             {
-                MostrarToast("Ingrese el valor del vale.", Color.FromArgb(220, 53, 69));
+                MostrarToast("Ingrese un valor de propina válido.", Color.FromArgb(220, 53, 69));
                 return false;
             }
-            else if (string.IsNullOrEmpty(txtObservaciones.Text))
+            if (string.IsNullOrWhiteSpace(txtObservaciones.Text))
             {
-                MostrarToast("Ingrese Descripción para el vale.", Color.FromArgb(220, 53, 69));
+                MostrarToast("Ingrese una descripción para la propina.", Color.FromArgb(220, 53, 69));
                 return false;
             }
-            else if (cajaDiaria == null)
-            {
-                MostrarToast("No existe caja abierta para el día de hoy.", Color.FromArgb(220, 53, 69));
-                return false;
-            }
-            else
-            {
-                return true;
-            }
+            operatorId = operario.idOperario;
+            return true;
         }
 
         private void MostrarToast(string mensaje, Color color)

@@ -46,6 +46,8 @@ namespace CarWash.Presentacion.Administracion.Nomina
             this.btnGuardarConfiguracionNomina = new System.Windows.Forms.Button();
             this.dtgNominaEmpleados = new System.Windows.Forms.DataGridView();
             this.btnLiquidar = new System.Windows.Forms.Button();
+            this.btnConsultarHistorial = new System.Windows.Forms.Button();
+            this.btnImprimir = new System.Windows.Forms.Button();
             ((System.ComponentModel.ISupportInitialize)(this.nudPorcentajeInasistencia)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.dtgNominaEmpleados)).BeginInit();
             this.SuspendLayout();
@@ -136,7 +138,28 @@ namespace CarWash.Presentacion.Administracion.Nomina
             this.btnCalcular.Text = "Calcular";
             this.btnCalcular.UseVisualStyleBackColor = false;
             this.btnCalcular.Click += new System.EventHandler(this.btnCalcular_Click);
-            // 
+            //
+            // btnConsultarHistorial
+            //
+            this.btnConsultarHistorial.Location = new System.Drawing.Point(720, 142);
+            this.btnConsultarHistorial.Name = "btnConsultarHistorial";
+            this.btnConsultarHistorial.Size = new System.Drawing.Size(135, 35);
+            this.btnConsultarHistorial.TabIndex = 14;
+            this.btnConsultarHistorial.Text = "Consultar histórico";
+            this.btnConsultarHistorial.UseVisualStyleBackColor = true;
+            this.btnConsultarHistorial.Click += new System.EventHandler(this.btnConsultarHistorial_Click);
+            //
+            // btnImprimir
+            //
+            this.btnImprimir.Enabled = false;
+            this.btnImprimir.Location = new System.Drawing.Point(860, 142);
+            this.btnImprimir.Name = "btnImprimir";
+            this.btnImprimir.Size = new System.Drawing.Size(120, 35);
+            this.btnImprimir.TabIndex = 15;
+            this.btnImprimir.Text = "Imprimir";
+            this.btnImprimir.UseVisualStyleBackColor = true;
+            this.btnImprimir.Click += new System.EventHandler(this.btnImprimir_Click);
+            //
             // chkAplicarAjusteInasistencia
             // 
             this.chkAplicarAjusteInasistencia.AutoSize = true;
@@ -248,6 +271,8 @@ namespace CarWash.Presentacion.Administracion.Nomina
             this.Controls.Add(this.nudPorcentajeInasistencia);
             this.Controls.Add(this.btnGuardarConfiguracionNomina);
             this.Controls.Add(this.dtgNominaEmpleados);
+            this.Controls.Add(this.btnConsultarHistorial);
+            this.Controls.Add(this.btnImprimir);
             this.Name = "FrmLiquidacionNominaOperarios";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             this.Text = "Liquidación de Nómina";
@@ -275,5 +300,7 @@ namespace CarWash.Presentacion.Administracion.Nomina
         private Button btnGuardarConfiguracionNomina;
         private DataGridView dtgNominaEmpleados;
         private Button btnLiquidar;
+        private Button btnConsultarHistorial;
+        private Button btnImprimir;
     }
 }

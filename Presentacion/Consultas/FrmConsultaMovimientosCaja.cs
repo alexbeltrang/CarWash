@@ -88,6 +88,7 @@ namespace CarWash.Presentacion.Consultas
             cajaConsulta.Enabled = paginaConsulta.Enabled = cargarCaja.Enabled = btnBuscar.Enabled = dtgMovimientos.Enabled = alcance.Enabled = editable;
             dtpFechaInicial.Enabled = dtpFechaFinal.Enabled = cargarCierres.Enabled = editable;
             verCierre.Enabled = editable && cierreSeleccionado != null;
+            imprimirCierre.Enabled = editable && detalleCierreVigente && cierreSeleccionado != null;
             reabrir.Enabled = !ocupado && clsConnection.EsAdministrador && (pendiente is CajaReaperturaDTO || editable && detalleCierreVigente && cierreSeleccionado?.Vigente == true && !cierreSeleccionado.EnRevision);
             recerrar.Enabled = editable && detalleCierreVigente && cierreSeleccionado?.Vigente == true && cierreSeleccionado.EnRevision;
             reabrir.Text = pendiente is CajaReaperturaDTO ? "Consultar reapertura" : "Reabrir en revision";
@@ -130,6 +131,37 @@ namespace CarWash.Presentacion.Consultas
                 + "Contado: " + (row.EfectivoContado ?? "Desconocido") + " / Diferencia: " + (row.Diferencia ?? "Desconocida") + Environment.NewLine
                 + "Motivo revision: " + row.MotivoRevision + " / Justificacion: " + row.JustificacionDiferencia + Environment.NewLine + row.Snapshot.ToString();
             estadoAdmin.Text = row.EnRevision ? "Revision historica abierta. Solo correcciones de existentes." : "Version historica de solo lectura.";
+        }
+
+        private void imprimirCierre_Click(object sender, EventArgs e)
+        {
+            if (!detalleCierreVigente || cierreSeleccionado == null) return;
+            var row = cierreSeleccionado;
+            var texto = new StringBuilder()
+                .AppendLine("CIERRE DE CAJA")
+                .AppendLine("Jornada: #" + row.IdCaja)
+                .AppendLine("Versión: " + row.Version + (row.Vigente ? " (vigente)" : " (reemplazada)"))
+                .AppendLine("Estado: " + (row.EnRevision ? "En revisión" : "Cerrado"))
+                .AppendLine("Origen: " + (row.Origen == "LEGADO_NO_VERIFICADO" ? "Legado no verificado" : "Verificado"))
+                .AppendLine("Responsable: " + (row.Responsable ?? "Desconocido"))
+                .AppendLine("Confirmado: " + (row.ConfirmadoEnUtc?.ToString("g") ?? "Sin fecha"))
+                .AppendLine("Efectivo contado: " + (row.EfectivoContado ?? "Desconocido"))
+                .AppendLine("Diferencia: " + (row.Diferencia ?? "Desconocida"))
+                .AppendLine("Motivo de revisión: " + (row.MotivoRevision ?? ""))
+                .AppendLine("Justificación de diferencia: " + (row.JustificacionDiferencia ?? ""))
+                .AppendLine()
+                .AppendLine("SNAPSHOT PERSISTIDO")
+                .AppendLine(row.Snapshot?.ToString() ?? "Snapshot no disponible.")
+                .ToString();
+            try
+            {
+                ReportTextPrinter.Print(this, "Cierre de caja #" + row.IdCaja + " - versión " + row.Version, texto);
+            }
+            catch (Exception error)
+            {
+                MessageBox.Show(this, error.Message, "No se pudo imprimir el cierre",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private async Task DetalleCierreAsync()
@@ -218,7 +250,10 @@ namespace CarWash.Presentacion.Consultas
                 dtgMovimientos.DataSource = page.Items;
                 dtgMovimientos.ClearSelection();
                 estadoAdmin.Text = page.TotalCount + " movimientos. Pagina " + page.Pagina + ".";
-                if (page.FuentesInvalidas.Count > 0) estadoAdmin.Text = "Fuentes no verificables: " + string.Join(", ", page.FuentesInvalidas.Select(row => row.Fuente + " #" + row.Id + ": " + row.Codigo));
+                var invalidSources = page.FuentesInvalidas;
+                if (invalidSources != null && invalidSources.Count > 0)
+                    estadoAdmin.Text = "Fuentes no verificables: " + string.Join(", ",
+                        invalidSources.Select(row => row.Fuente + " #" + row.Id + ": " + row.Codigo));
             }
             catch (Exception error) { if (!IsDisposed && !Disposing) estadoAdmin.Text = "No se pudo consultar: " + error.Message; }
             finally { ocupado = false; EstadoControles(); }

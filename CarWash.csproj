@@ -116,9 +116,11 @@
     <Compile Include="Controladores\OperarioComisionesController.cs" />
     <Compile Include="Controladores\OperariosController.cs" />
     <Compile Include="Controladores\OperarioAdministracionController.cs" />
+    <Compile Include="Controladores\UsuarioAdministracionController.cs" />
     <Compile Include="Controladores\RegistroPropinasOperariosController.cs" />
     <Compile Include="Controladores\RetiroVehiculosController.cs" />
     <Compile Include="Controladores\EmpresaController.cs" />
+    <Compile Include="Controladores\PlantillasWhatsAppManualController.cs" />
     <Compile Include="Controladores\FacturasController.cs" />
     <Compile Include="Controladores\CajaComandosClient.cs" />
     <Compile Include="Controladores\ServiciosController.cs" />
@@ -134,8 +136,10 @@
     <Compile Include="DTOs\ClienteCreditoDTO.cs" />
     <Compile Include="DTOs\ComisionDTO.cs" />
     <Compile Include="DTOs\OperarioAdministracionDTO.cs" />
+    <Compile Include="DTOs\UsuarioAdministracionDTOs.cs" />
     <Compile Include="DTOs\ComprobanteRetiroDTO.cs" />
     <Compile Include="DTOs\EmpresaDTO.cs" />
+    <Compile Include="DTOs\PlantillaWhatsAppManualDTO.cs" />
     <Compile Include="DTOs\FacturaDTO.cs" />
     <Compile Include="DTOs\CajaContracts.cs" />
     <Compile Include="DTOs\ConsultaMovimientosDTO.cs" />
@@ -183,7 +187,16 @@
     <Compile Include="Presentacion\Administracion\FrmServiciosPorTipoVehiculo.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Presentacion\Administracion\FrmAdministracionFestivos.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Presentacion\Administracion\FrmPlantillasWhatsAppManual.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Presentacion\Administracion\FrmAdministracionOperarios.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Presentacion\Administracion\FrmAdministracionUsuarios.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Presentacion\Operacion\FrmFactura.cs">
@@ -210,6 +223,7 @@
     <Compile Include="Presentacion\Operacion\FrmMensajeWhatsApp.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Presentacion\Operacion\WhatsAppManualTemplateRenderer.cs" />
     <Compile Include="Presentacion\Operacion\FrmMensajeWhatsApp.Designer.cs">
       <DependentUpon>FrmMensajeWhatsApp.cs</DependentUpon>
     </Compile>
@@ -246,6 +260,9 @@
     </Compile>
     <Compile Include="Presentacion\Consultas\FrmConsultaMovimientosCaja.Designer.cs">
       <DependentUpon>FrmConsultaMovimientosCaja.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Presentacion\Consultas\FrmHistorialCierres.cs">
+      <SubType>Form</SubType>
     </Compile>
     <Compile Include="Presentacion\Administracion\Operarios\FrmRegistroPropinasOperarios.cs">
       <SubType>Form</SubType>
@@ -330,6 +347,9 @@
     <Compile Include="Presentacion\Operacion\FrmFactura.Designer.cs">
       <DependentUpon>FrmFactura.cs</DependentUpon>
     </Compile>
+    <EmbeddedResource Include="Presentacion\Administracion\FrmPlantillasWhatsAppManual.resx">
+      <DependentUpon>FrmPlantillasWhatsAppManual.cs</DependentUpon>
+    </EmbeddedResource>
     <EmbeddedResource Include="Presentacion\Administracion\FrmServiciosPorTipoVehiculo.resx">
       <DependentUpon>FrmServiciosPorTipoVehiculo.cs</DependentUpon>
     </EmbeddedResource>
@@ -349,6 +369,7 @@
       <DependentUpon>FrmReporteDiarioVentas.cs</DependentUpon>
     </EmbeddedResource>
     <Compile Include="Utilidades\UIHelper.cs" />
+    <Compile Include="Utilidades\ReportTextPrinter.cs" />
     <Compile Include="Presentacion\Administracion\FrmFacturacion.Designer.cs">
       <DependentUpon>FrmFacturacion.cs</DependentUpon>
     </Compile>

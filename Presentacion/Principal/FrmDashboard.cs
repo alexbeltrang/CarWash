@@ -282,8 +282,10 @@ namespace CarWash.Presentacion.Principal
                     },
                     incomingMessage: (selected, turnId) =>
                         PrepararMensajeIngresoAsync(selected, turnId),
-                    readyMessage: (selected, turnId) => Task.FromResult(
-                        PrepararMensajeSalida(selected, turnId)),
+                    readyMessage: (selected, turnId) =>
+                        PrepararMensajeSalidaAsync(selected, turnId),
+                    endOfDayReminder: (selected, turnId) =>
+                        PrepararRecordatorioFinJornadaAsync(selected, turnId),
                     cancelService: (selected, turnId) => Task.FromResult(
                         AbrirFormulario(new FrmCancelarServicio(turnId))));
 
@@ -313,16 +315,22 @@ namespace CarWash.Presentacion.Principal
             finally { _formDetalleAbierto = false; }
         }
 
-        private DashboardActionOutcome PrepararMensajeSalida(
+        private async Task<DashboardActionOutcome> PrepararMensajeSalidaAsync(
             GestionVehiculosDTO vehiculo,
             int turnId)
         {
-            using (var dialog = new FrmMensajeWhatsApp(
-                vehiculo.NumeroCelular,
-                "Hola" + (string.IsNullOrWhiteSpace(vehiculo.NombreCliente) ? "" : ", " + vehiculo.NombreCliente.Trim()) +
-                ". Tu vehículo " + (vehiculo.Placa ?? "").Trim() + " está listo para ser recogido."))
-                return DashboardActionRouting.FromDialogResult(
-                    dialog.ShowDialog(this) == DialogResult.OK);
+            var recibo = await ConsultarReciboPendienteAsync(turnId);
+            if (recibo == null) return DashboardActionOutcome.NotApplicable;
+            var plantilla = await CargarPlantillaActivaAsync("VEHICULO_LISTO");
+            var mensaje = WhatsAppManualTemplateRenderer.Render(plantilla.Contenido,
+                new Dictionary<string, string?>
+                {
+                    ["NombreCliente"] = recibo.Cliente ?? "",
+                    ["NombreAutolavado"] = EmpresaController.Actual?.NombreComercial ?? "",
+                    ["Placa"] = recibo.Placa
+                });
+            using (var dialog = new FrmMensajeWhatsApp(vehiculo.NumeroCelular, mensaje))
+                return DashboardActionRouting.FromDialogResult(dialog.ShowDialog(this) == DialogResult.OK);
         }
 
         private DashboardActionOutcome AbrirFormulario(Form form)
@@ -358,10 +366,8 @@ namespace CarWash.Presentacion.Principal
             GestionVehiculosDTO vehiculo,
             int turnId)
         {
-            var recibo = await new RetiroVehiculosController().ConsultarAsync(
-                turnId, System.Threading.CancellationToken.None);
-            if (recibo.IdTurno != turnId)
-                throw new InvalidOperationException("El recibo no corresponde al turno seleccionado.");
+            var recibo = await ConsultarReciboPendienteAsync(turnId);
+            if (recibo == null) return DashboardActionOutcome.NotApplicable;
 
             var empresa = EmpresaController.Actual;
             var encabezado = empresa == null ? "" : string.Join(Environment.NewLine,
@@ -374,21 +380,65 @@ namespace CarWash.Presentacion.Principal
                     .Where(x => !string.IsNullOrWhiteSpace(x)));
             var servicios = string.Join(Environment.NewLine,
                 recibo.Servicios.Select(s => "✅ " + s.Nombre + ": " + s.Precio.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("es-CO"))));
+            var plantilla = await CargarPlantillaActivaAsync("INGRESO");
+            var cuerpo = WhatsAppManualTemplateRenderer.Render(plantilla.Contenido,
+                new Dictionary<string, string?>
+                {
+                    ["NombreCliente"] = recibo.Cliente ?? "",
+                    ["NombreAutolavado"] = empresa?.NombreComercial ?? "",
+                    ["Placa"] = recibo.Placa,
+                    ["Marca"] = recibo.Marca ?? "",
+                    ["Servicios"] = servicios,
+                    ["Total"] = recibo.Total.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("es-CO")),
+                    ["CodigoRetiro"] = recibo.Codigo
+                });
             var mensaje = string.Join(Environment.NewLine + Environment.NewLine,
-                new[] { encabezado, "🚘 *RECEPCIÓN DE VEHÍCULO*",
-                    "Hola, " + (vehiculo.NombreCliente ?? "").Trim() + " 👋",
-                    "Recibimos tu vehículo.",
-                    "🔖 *Placa:* " + recibo.Placa,
-                    "🚗 *Marca:* " + (recibo.Marca ?? ""),
-                    "🧽 *Servicios autorizados*" + Environment.NewLine + servicios,
-                    "💰 *TOTAL A PAGAR: " + recibo.Total.ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("es-CO")) + "*",
-                    "¡Gracias por confiar en nosotros! ✨",
-                    "🔐 *Código de retiro: " + recibo.Codigo + "*" }
-                    .Where(x => !string.IsNullOrWhiteSpace(x)));
+                new[] { encabezado, cuerpo }.Where(x => !string.IsNullOrWhiteSpace(x)));
 
             using (var dialog = new FrmMensajeWhatsApp(vehiculo.NumeroCelular, mensaje))
                 return DashboardActionRouting.FromDialogResult(
                     dialog.ShowDialog(this) == DialogResult.OK);
+        }
+
+        private async Task<DashboardActionOutcome> PrepararRecordatorioFinJornadaAsync(
+            GestionVehiculosDTO vehiculo,
+            int turnId)
+        {
+            var recibo = await ConsultarReciboPendienteAsync(turnId);
+            if (recibo == null) return DashboardActionOutcome.NotApplicable;
+            var plantilla = await CargarPlantillaActivaAsync("RECORDATORIO_FIN_JORNADA");
+            var mensaje = WhatsAppManualTemplateRenderer.Render(plantilla.Contenido,
+                new Dictionary<string, string?>
+                {
+                    ["NombreCliente"] = recibo.Cliente ?? "",
+                    ["NombreAutolavado"] = EmpresaController.Actual?.NombreComercial ?? "",
+                    ["Placa"] = recibo.Placa
+                });
+            using (var dialog = new FrmMensajeWhatsApp(vehiculo.NumeroCelular, mensaje))
+                return DashboardActionRouting.FromDialogResult(dialog.ShowDialog(this) == DialogResult.OK);
+        }
+
+        private async Task<CarWash.DTOs.ComprobanteRetiroDTO?> ConsultarReciboPendienteAsync(int turnId)
+        {
+            var recibo = await new RetiroVehiculosController().ConsultarAsync(
+                turnId, System.Threading.CancellationToken.None);
+            if (!DashboardActionRouting.IsTurnPending(turnId, recibo.IdTurno, recibo.EntregadoEn))
+            {
+                MessageBox.Show(this, "El vehículo ya no está pendiente. No se preparó el mensaje.",
+                    "WhatsApp manual", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return null;
+            }
+            return recibo;
+        }
+
+        private async Task<PlantillaWhatsAppManualDTO> CargarPlantillaActivaAsync(string tipo)
+        {
+            var plantillas = await new PlantillasWhatsAppManualController()
+                .ConsultarActivasAsync(System.Threading.CancellationToken.None);
+            return plantillas.SingleOrDefault(plantilla =>
+                       string.Equals(plantilla.Tipo, tipo, StringComparison.Ordinal))
+                   ?? throw new InvalidOperationException(
+                       "No hay una plantilla activa para " + tipo + ". Revise la administración de plantillas.");
         }
 
         private void AplicarSombra(Panel panel)

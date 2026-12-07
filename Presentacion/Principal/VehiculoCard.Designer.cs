@@ -24,8 +24,8 @@ namespace CarWash.Presentacion.Principal
             BackColor = Color.White;
             BorderStyle = BorderStyle.FixedSingle;
             Margin = new Padding(8);
-            Size = new Size(280, 490);
-            MinimumSize = new Size(280, 490);
+            Size = new Size(280, 530);
+            MinimumSize = new Size(280, 530);
 
             var details = new TableLayoutPanel
             {
@@ -77,6 +77,7 @@ namespace CarWash.Presentacion.Principal
             AddButton("Imprimir ticket", DashboardActionRouting.PrintTicketKey, Color.FromArgb(127, 140, 141));
             AddButton("Mensaje de ingreso", DashboardActionRouting.IncomingMessageKey, Color.FromArgb(37, 211, 102));
             AddButton("Mensaje de salida", DashboardActionRouting.ReadyMessageKey, Color.FromArgb(22, 160, 133));
+            AddButton("Recordatorio fin de jornada", DashboardActionRouting.EndOfDayReminderKey, Color.FromArgb(230, 126, 34));
             AddButton("Cancelar turno", DashboardActionRouting.CancelServiceKey, Color.FromArgb(192, 57, 43));
 
             Controls.Add(actions);

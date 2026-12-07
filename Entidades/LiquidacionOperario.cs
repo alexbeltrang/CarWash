@@ -23,5 +23,6 @@ namespace CarWash.Entidades
         public decimal Vales { get; set; }
         public decimal TotalPagado { get; set; }
         public DateTime FechaLiquidacion { get; set; }
+        public string? DetalleJson { get; set; }
     }
 }
