@@ -1,6 +1,8 @@
 #requires -Version 5.1
 param(
     [string] $MSBuildPath,
+    [string] $InstallerOutputDir,
+    [ValidateSet('Combined', 'ApiOnly')] [string] $InstallerKind = 'Combined',
     [switch] $StageDesktopOnly,
     [switch] $StagePayloadOnly
 )
@@ -10,25 +12,31 @@ Import-Module (Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Security\Microsof
 Import-Module (Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Utility\Microsoft.PowerShell.Utility.psd1') -ErrorAction Stop
 $root = Split-Path $PSScriptRoot
 $staging = Join-Path $PSScriptRoot 'staging'
-if (-not $MSBuildPath -or -not (Test-Path $MSBuildPath)) {
-    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-    $MSBuildPath = & $vswhere -latest -requires Microsoft.Component.MSBuild -find 'MSBuild/**/Bin/MSBuild.exe' |
-        Where-Object { $_ -notmatch 'amd64' } | Select-Object -First 1
-}
-if (-not $MSBuildPath -or -not (Test-Path $MSBuildPath)) { throw 'Falta MSBuild de Visual Studio.' }
+$isApiOnly = $InstallerKind -eq 'ApiOnly'
+if ($isApiOnly -and $StageDesktopOnly) { throw 'StageDesktopOnly no se admite con InstallerKind=ApiOnly.' }
 $desktop = Join-Path $staging 'desktop'
-if (Test-Path $desktop) { Remove-Item $desktop -Recurse -Force }
-& $MSBuildPath (Join-Path $root 'CarWash.csproj') /t:Build /p:Configuration=Release /p:Platform=x64 `
-    "/p:OutputPath=$desktop\" "/p:IntermediateOutputPath=$staging\obj\desktop\" /verbosity:quiet
-if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar el escritorio.' }
-foreach ($file in @('CarWash.exe', 'CarWash.exe.config', 'e_sqlite3.dll', 'System.Resources.Extensions.dll')) {
-    if (-not (Test-Path (Join-Path $desktop $file))) { throw "Falta archivo del escritorio: $file" }
+if ($isApiOnly) {
+    if (Test-Path $desktop) { Remove-Item $desktop -Recurse -Force }
+} else {
+    if (-not $MSBuildPath -or -not (Test-Path $MSBuildPath)) {
+        $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+        $MSBuildPath = & $vswhere -latest -requires Microsoft.Component.MSBuild -find 'MSBuild/**/Bin/MSBuild.exe' |
+            Where-Object { $_ -notmatch 'amd64' } | Select-Object -First 1
+    }
+    if (-not $MSBuildPath -or -not (Test-Path $MSBuildPath)) { throw 'Falta MSBuild de Visual Studio.' }
+    if (Test-Path $desktop) { Remove-Item $desktop -Recurse -Force }
+    & $MSBuildPath (Join-Path $root 'CarWash.csproj') /t:Build /p:Configuration=Release /p:Platform=x64 `
+        "/p:OutputPath=$desktop\" "/p:IntermediateOutputPath=$staging\obj\desktop\" /verbosity:quiet
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar el escritorio.' }
+    foreach ($file in @('CarWash.exe', 'CarWash.exe.config', 'e_sqlite3.dll', 'System.Resources.Extensions.dll')) {
+        if (-not (Test-Path (Join-Path $desktop $file))) { throw "Falta archivo del escritorio: $file" }
+    }
+    if ($StageDesktopOnly) { Write-Host 'Escritorio preparado en staging/desktop.'; return }
+    [xml]$desktopConfig = Get-Content "$desktop\CarWash.exe.config"
+    ($desktopConfig.configuration.appSettings.add | Where-Object { $_.key -eq 'NameLDB' }).value = '%LOCALAPPDATA%\CarWash\CarWash.db'
+    ($desktopConfig.configuration.appSettings.add | Where-Object { $_.key -eq 'ApiIgnorarSSL' }).value = 'false'
+    $desktopConfig.Save("$desktop\CarWash.exe.config")
 }
-if ($StageDesktopOnly) { Write-Host 'Escritorio preparado en staging/desktop.'; return }
-[xml]$desktopConfig = Get-Content "$desktop\CarWash.exe.config"
-($desktopConfig.configuration.appSettings.add | Where-Object { $_.key -eq 'NameLDB' }).value = '%LOCALAPPDATA%\CarWash\CarWash.db'
-($desktopConfig.configuration.appSettings.add | Where-Object { $_.key -eq 'ApiIgnorarSSL' }).value = 'false'
-$desktopConfig.Save("$desktop\CarWash.exe.config")
 $mobile = [IO.Path]::GetFullPath((Join-Path $root '..\CarWash.Mobile'))
 $apiProject = [IO.Path]::GetFullPath((Join-Path $root '..\CarWashApi\Carwash.API.csproj'))
 $api = Join-Path $staging 'api'
@@ -62,7 +70,6 @@ if ($LASTEXITCODE -ne 0) { throw 'No se pudo generar la base vacia.' }
 if ($LASTEXITCODE -ne 0) { throw 'La base contiene registros.' }
 $cache = Join-Path $PSScriptRoot 'cache'
 $null = New-Item $cache -ItemType Directory -Force
-[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 function Get-MicrosoftInstaller([string] $name, [string] $url) {
     $path = Join-Path $cache $name
     if (-not (Test-Path $path)) {
@@ -75,21 +82,43 @@ function Get-MicrosoftInstaller([string] $name, [string] $url) {
         throw "Firma Microsoft no valida: $name. Revise la descarga en cache."
     }
 }
-Get-MicrosoftInstaller 'net481.exe' 'https://go.microsoft.com/fwlink/?linkid=2203305'
-Get-MicrosoftInstaller 'vc_redist.x64.exe' 'https://aka.ms/vs/17/release/vc_redist.x64.exe'
-$runtimeFiles = @(Get-ChildItem $desktop -File | Where-Object { $_.Extension -in @('.exe', '.dll', '.config') }) +
-    @(Get-ChildItem $api -Recurse -File | Where-Object { $_.Extension -ne '.pdb' })
+if (-not $isApiOnly) {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    Get-MicrosoftInstaller 'net481.exe' 'https://go.microsoft.com/fwlink/?linkid=2203305'
+    Get-MicrosoftInstaller 'vc_redist.x64.exe' 'https://aka.ms/vs/17/release/vc_redist.x64.exe'
+}
+$runtimeFiles = @(Get-ChildItem $api -Recurse -File | Where-Object { $_.Extension -ne '.pdb' })
+if (-not $isApiOnly) {
+    $runtimeFiles += @(Get-ChildItem $desktop -File | Where-Object { $_.Extension -in @('.exe', '.dll', '.config') })
+}
 $manifest = @($runtimeFiles | ForEach-Object {
     [ordered]@{ File = $_.FullName.Substring($staging.Length + 1); SHA256 = (Get-FileHash $_.FullName).Hash }
 })
-$manifest += @(Get-Item $schema, "$cache\net481.exe", "$cache\vc_redist.x64.exe" | ForEach-Object {
+$manifest += @(Get-Item $schema | ForEach-Object {
     [ordered]@{ File = $_.Name; SHA256 = (Get-FileHash $_.FullName).Hash }
 })
+if (-not $isApiOnly) {
+    $manifest += @(Get-Item "$cache\net481.exe", "$cache\vc_redist.x64.exe" | ForEach-Object {
+        [ordered]@{ File = $_.Name; SHA256 = (Get-FileHash $_.FullName).Hash }
+    })
+}
 $manifest | ConvertTo-Json -Depth 4 | Set-Content "$staging\payload-manifest.json" -Encoding UTF8
 if ($StagePayloadOnly) { Write-Host 'Payload offline preparado y firmas verificadas.'; return }
 $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") |
     Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw 'Instale Inno Setup 6 en el equipo generador; no se necesita en destino.' }
-& $iscc "$PSScriptRoot\CarWash.iss"
+$installerOutputDir = if ([string]::IsNullOrWhiteSpace($InstallerOutputDir)) {
+    Join-Path $PSScriptRoot 'output'
+} else {
+    [IO.Path]::GetFullPath($InstallerOutputDir)
+}
+$null = New-Item -ItemType Directory -Path $installerOutputDir -Force
+$apiOnlyDefine = if ($isApiOnly) { '/DApiOnly=1' } else { '/DApiOnly=0' }
+& $iscc "/O$installerOutputDir" $apiOnlyDefine "$PSScriptRoot\CarWash.iss"
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar el instalador.' }
-Write-Host "Instalador: $PSScriptRoot\output\CarWash-Setup-x64.exe"
+$installerName = if ($isApiOnly) { 'CarWash-API-Setup-x64.exe' } else { 'CarWash-Setup-x64.exe' }
+$installerPath = Join-Path $installerOutputDir $installerName
+if (-not (Test-Path -LiteralPath $installerPath -PathType Leaf)) {
+    throw 'Inno Setup termino sin generar el archivo de instalacion esperado.'
+}
+Write-Host "Instalador: $installerPath"

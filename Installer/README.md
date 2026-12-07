@@ -1,14 +1,40 @@
 # Instalador CarWash x64
 
-Proyecto `CarWash.Installer` integrado en `CarWash.slnx`. Genera
-`Installer/output/CarWash-Setup-x64.exe`, un ejecutable con todos los archivos
-y prerrequisitos incluidos. No ejecuta la instalacion al compilar.
+Proyecto `CarWash.Installer` integrado en `CarWash.slnx`. Genera el instalador
+combinado `Installer/output/CarWash-Setup-x64.exe` por defecto o un ejecutable
+separado con solo la API. No ejecuta la instalacion al compilar.
 
 ## Generar
 
-En Visual Studio para Windows: restaurar NuGet, seleccionar Release/x64 y
-compilar CarWash.Installer. Debug no genera el paquete para no ralentizar el
-desarrollo habitual. Tambien se puede ejecutar:
+Desde la raiz del repositorio, el comando recomendado genera el paquete en
+`Installer/output/CarWash-Setup-x64.exe`:
+
+```powershell
+dotnet build .\Installer\CarWash.Installer.csproj -c Release
+```
+
+Para validar sin reemplazar el paquete existente, indique otra carpeta:
+
+```powershell
+$output = Join-Path $env:TEMP 'CarWash-Installer-Validation'
+dotnet build .\Installer\CarWash.Installer.csproj -c Release "-p:InstallerOutputDir=$output"
+```
+
+Para generar exclusivamente la API y desplegarla en el servidor (el escritorio
+se instala por separado en otro equipo):
+
+```powershell
+dotnet build .\Installer\CarWash.Installer.csproj -c Release -p:InstallerKind=ApiOnly
+```
+
+El resultado es `Installer\output\CarWash-API-Setup-x64.exe`. Para validarlo
+sin reemplazar instaladores existentes, combine `-p:InstallerKind=ApiOnly` con
+`-p:InstallerOutputDir=<carpeta>`. El modo predeterminado `Combined` conserva
+`CarWash-Setup-x64.exe`.
+
+En Visual Studio para Windows, seleccionar Release/x64 y compilar
+`CarWash.Installer`. Debug compila el proyecto pero no genera el paquete.
+Tambien se puede ejecutar directamente el script:
 
 ```powershell
 .\Installer\build.ps1
@@ -17,8 +43,11 @@ desarrollo habitual. Tambien se puede ejecutar:
 El equipo generador requiere Visual Studio/MSBuild con desarrollo de escritorio
 .NET y developer pack .NET Framework4.8.1, SDK .NET9 o posterior e Inno Setup6.
 Los repositorios CarWash, CarWashApi y CarWash.Mobile deben ser hermanos.
-La primera generacion descarga los redistribuibles oficiales Microsoft en cache
-y verifica Authenticode. Generaciones posteriores reutilizan esas descargas.
+La primera generacion combinada descarga los redistribuibles oficiales Microsoft
+en cache y verifica Authenticode. Generaciones posteriores reutilizan esas
+descargas. La variante API-only no compila ni incluye el escritorio y no descarga
+ni empaqueta .NET Framework4.8.1 o Visual C++ x64; genera el esquema y publica
+la API y el sembrador autocontenidos.
 No versionar staging, cache ni output. El paquete no esta firmado con certificado
 de la empresa; Windows puede mostrar editor desconocido hasta firmar la entrega.
 
@@ -26,16 +55,27 @@ de la empresa; Windows puede mostrar editor desconocido hasta firmar la entrega.
 
 Windows10 22H2 o Windows11 x64 actualizado. No requiere Visual Studio, SDK,
 SQL Server, IIS ni Internet durante la instalacion. Requiere administrador
-para instalar componentes, runtime y tarea de inicio. El cliente se ejecuta
-como usuario normal.
+para registrar las tareas y la regla de firewall. El paquete combinado instala
+los prerrequisitos del escritorio; la API-only usa la API autocontenida y no
+instala los runtimes exclusivos del escritorio. El cliente se ejecuta como
+usuario normal.
+
+El ejecutable `CarWash-API-Setup-x64.exe` es para este destino y no instala el
+cliente de escritorio ni crea accesos directos. La API sigue usando Kestrel,
+tareas programadas y el firewall privado existente; IIS no es necesario.
 
 El asistente permite:
 
 - Solo escritorio: indicar URL de una API existente.
-- Solo API local: elegir base existente compatible o marcar crear base nueva.
-- Escritorio y API local: cliente conectado a localhost:5197.
+- Solo API local: elegir puerto TCP (1-65535; 5197 sugerido), base existente
+  compatible o marcar crear base nueva.
+- Escritorio y API local: cliente conectado a `localhost` en el puerto elegido.
+- Escritorio en otro equipo: indicar en el instalador de escritorio
+  `http://<IP-del-servidor>:<puerto-elegido>`.
 - Base nueva: subcomponente de API, desmarcado por defecto. Archivo inexistente
-  y usuario/contrasena elegidos durante instalacion, sin clave predeterminada.
+  y usuario/contrasena definidos durante instalacion, sin clave predeterminada.
+  El usuario inicial se sugiere como `master` y puede editarse; la contrasena
+  debe establecerla el administrador.
 
 Desde1.0.3, al seleccionar API siempre se pide usuario/contrasena inicial, igual
 que el instalador API original, pero sin su clave fija. Reutiliza el mismo
@@ -56,10 +96,24 @@ El archivo local heredado del escritorio nuevo usa
 `%LOCALAPPDATA%/CarWash/CarWash.db`, separado de la base del servidor.
 
 API usa una tarea programada CarWashApi como SYSTEM al iniciar Windows y puerto
-5197. Ejecuta Kestrel mediante run-api.ps1, no crea sitio ni application pool
-en IIS y no se registra como servicio Windows. Se administra en el Programador
-de tareas, Biblioteca, CarWashApi. Solo habilita acceso LAN desde la subred
-local en perfil Privado.
+seleccionado. Ejecuta Kestrel mediante run-api.ps1, no crea sitio ni application
+pool en IIS y no se registra como servicio Windows. Se administra en el
+Programador de tareas, Biblioteca, CarWashApi.
+
+Al instalar la API, el asistente comprueba que exista un perfil conectado para
+la interfaz `Wi-Fi` y ejecuta como administrador:
+
+```powershell
+$apiPort = 5197 # Reemplace por el puerto elegido en el asistente.
+Set-NetConnectionProfile -InterfaceAlias "Wi-Fi" -NetworkCategory Private
+New-NetFirewallRule -DisplayName "CarWash API LAN" -Direction Inbound -Action Allow -Protocol TCP -LocalPort $apiPort -Profile Private -RemoteAddress LocalSubnet
+```
+
+La regla permite solo el puerto elegido desde la subred local y en el perfil
+Privado; no abre redes publicas. El perfil Wi-Fi permanece como Privado despues
+de desinstalar, mientras la regla de firewall CarWash se elimina. Use esta
+opcion solo en una red Wi-Fi de confianza. Si la interfaz no se llama `Wi-Fi`
+o no tiene un perfil conectado, el asistente informa el error antes de instalar.
 Rechaza interferir con una tarea CarWashApi de otra ubicacion o un puerto ocupado.
 No habilita redes publicas. Si un prerrequisito pide reinicio, la API iniciara
 con Windows despues de reiniciar.
@@ -89,6 +143,12 @@ impresora los proporciona su fabricante; no se incluyen controladores arbitrario
 
 ```powershell
 .\Installer\test.ps1 -VerifyPayload
+```
+
+Para validar el payload generado con `InstallerKind=ApiOnly`:
+
+```powershell
+.\Installer\test.ps1 -VerifyPayload -ApiOnly
 ```
 
 Comprueba selecciones, configuracion conservada, hashes, esquema vacio y

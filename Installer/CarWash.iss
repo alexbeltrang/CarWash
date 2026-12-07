@@ -1,28 +1,48 @@
+#ifndef ApiOnly
+  #define ApiOnly 0
+#endif
+#if ApiOnly == "1"
+  #define SetupAppName "CarWash API"
+  #define SetupOutputBaseFilename "CarWash-API-Setup-x64"
+#else
+  #define SetupAppName "CarWash"
+  #define SetupOutputBaseFilename "CarWash-Setup-x64"
+#endif
 #define AppVersion "1.1.1"
 
 [Setup]
 AppId={{D6E4A1A7-38C2-43E3-8A89-C954D7AE2D23}
-AppName=CarWash
+AppName={#SetupAppName}
 AppVersion={#AppVersion}
 DefaultDirName={autopf}\CarWash
-DefaultGroupName=CarWash
+DefaultGroupName={#SetupAppName}
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
 MinVersion=10.0.19045
 OutputDir=output
-OutputBaseFilename=CarWash-Setup-x64
+OutputBaseFilename={#SetupOutputBaseFilename}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
-UninstallDisplayName=CarWash
+UninstallDisplayName={#SetupAppName}
+#if ApiOnly == "0"
 SetupIconFile=..\splash_car_icon.ico
+#endif
 
 [Languages]
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 
+#if ApiOnly == "1"
+[Types]
+Name: "complete"; Description: "API local"
+
+[Components]
+Name: "api"; Description: "API local (inicia con Windows)"; Types: complete; Flags: fixed
+Name: "api\newdb"; Description: "Crear base nueva y administrador inicial (no reemplaza una existente)"; Flags: dontinheritcheck
+#else
 [Types]
 Name: "complete"; Description: "Escritorio y API local"
 Name: "custom"; Description: "Seleccionar componentes"; Flags: iscustom
@@ -31,15 +51,20 @@ Name: "custom"; Description: "Seleccionar componentes"; Flags: iscustom
 Name: "desktop"; Description: "Aplicacion de escritorio"; Types: complete
 Name: "api"; Description: "API local (inicia con Windows)"; Types: complete
 Name: "api\newdb"; Description: "Crear base nueva y administrador inicial (no reemplaza una existente)"; Flags: dontinheritcheck
+#endif
 
 [Files]
+#if ApiOnly == "0"
 Source: "cache\net481.exe"; Flags: dontcopy
 Source: "cache\vc_redist.x64.exe"; Flags: dontcopy
+#endif
 Source: "configure.ps1"; Flags: dontcopy
+#if ApiOnly == "0"
 Source: "staging\desktop\*.exe"; DestDir: "{app}\Desktop"; Components: desktop; Flags: ignoreversion
 Source: "staging\desktop\*.dll"; DestDir: "{app}\Desktop"; Components: desktop; Flags: ignoreversion
 Source: "staging\desktop\CarWash.exe.config"; DestDir: "{app}\Desktop"; Components: desktop; Flags: onlyifdoesntexist
 Source: "staging\desktop\CarWash.exe.config"; DestDir: "{app}\Templates"; DestName: "desktop.config"; Components: desktop; Flags: ignoreversion
+#endif
 Source: "staging\api\*"; DestDir: "{app}\Api"; Components: api; Excludes: "*.pdb,appsettings*.json,*.db,*.db-wal,*.db-shm"; Flags: recursesubdirs ignoreversion
 Source: "staging\api\appsettings.json"; DestDir: "{app}\Api"; Components: api; Flags: onlyifdoesntexist
 Source: "staging\empty.db"; DestDir: "{app}"; Components: api\newdb; Flags: ignoreversion
@@ -47,18 +72,29 @@ Source: "configure.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "uninstall.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "staging\payload-manifest.json"; DestDir: "{app}"; Flags: ignoreversion
 
+#if ApiOnly == "0"
 [Icons]
 Name: "{group}\CarWash"; Filename: "{app}\Desktop\CarWash.exe"; WorkingDir: "{app}\Desktop"; Components: desktop
 Name: "{autodesktop}\CarWash"; Filename: "{app}\Desktop\CarWash.exe"; WorkingDir: "{app}\Desktop"; Components: desktop
+#endif
 
 [UninstallDelete]
 Type: dirifempty; Name: "{app}"
 
 [Code]
 var
-  DatabasePage, UserPage, UrlPage: TInputQueryWizardPage;
+  PortPage, DatabasePage, UserPage, UrlPage: TInputQueryWizardPage;
   BackupPage: TInputDirWizardPage;
   RestartPending: Boolean;
+
+function IsDesktopSelected: Boolean;
+begin
+#if ApiOnly == "1"
+  Result := False;
+#else
+  Result := WizardIsComponentSelected('desktop');
+#endif
+end;
 
 function JsonEscape(Value: String): String;
 begin
@@ -74,17 +110,19 @@ end;
 
 procedure WriteSelection;
 var
-  Json, Url: String;
+  Json, Url, ApiPort: String;
   ResultCode: Integer;
 begin
   if not Exec(ExpandConstant('{sys}\icacls.exe'), '"' + ExpandConstant('{tmp}') +
     '" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
     RaiseException('No se pudo proteger el directorio temporal.');
   Url := UrlPage.Values[0];
-  if WizardIsComponentSelected('api') then Url := 'http://localhost:5197';
-  Json := '{"Desktop":' + JsonBoolean(WizardIsComponentSelected('desktop')) +
+  ApiPort := IntToStr(StrToInt(PortPage.Values[0]));
+  if WizardIsComponentSelected('api') then Url := 'http://localhost:' + ApiPort;
+  Json := '{"Desktop":' + JsonBoolean(IsDesktopSelected) +
     ',"Api":' + JsonBoolean(WizardIsComponentSelected('api')) +
     ',"NewDatabase":' + JsonBoolean(WizardIsComponentSelected('api\newdb')) +
+    ',"ApiPort":' + ApiPort +
     ',"ApiUrl":"' + JsonEscape(Url) + '","DatabasePath":"' + JsonEscape(DatabasePage.Values[0]) +
     '","BackupDirectory":"' + JsonEscape(BackupPage.Values[0]) +
     '","Usuario":"' + JsonEscape(UserPage.Values[0]) + '","Clave":"' + JsonEscape(UserPage.Values[1]) + '"}';
@@ -101,13 +139,19 @@ begin
   else Script := ExpandConstant('{tmp}\configure.ps1');
   Arguments := '-NoProfile -ExecutionPolicy Bypass -File "' + Script + '" -Mode ' + Mode +
     ' -SelectionPath "' + ExpandConstant('{tmp}\selection.json') + '" -InstallDir "' + ExpandConstant('{app}') + '"';
+  if (Mode = 'Validate') and WizardIsComponentSelected('api') then
+    Arguments := Arguments + ' -CheckWifiProfile';
   if RestartPending then Arguments := Arguments + ' -SkipStart';
   Result := Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Arguments, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
 end;
 
 procedure InitializeWizard;
 begin
-  DatabasePage := CreateInputQueryPage(wpSelectComponents, 'Base de datos de la API',
+  PortPage := CreateInputQueryPage(wpSelectComponents, 'Puerto de la API',
+    'Puerto TCP local', 'Elija un puerto libre entre 1 y 65535. El puerto predeterminado es 5197.');
+  PortPage.Add('Puerto TCP:', False);
+  PortPage.Values[0] := '5197';
+  DatabasePage := CreateInputQueryPage(PortPage.ID, 'Base de datos de la API',
     'Archivo SQLite del equipo', 'Si no crea una base nueva, indique una base CarWash existente.');
   DatabasePage.Add('Ruta completa del archivo .db:', False);
   DatabasePage.Values[0] := ExpandConstant('{commonappdata}\SplashCar\CarWash.db');
@@ -119,6 +163,7 @@ begin
   UserPage := CreateInputQueryPage(BackupPage.ID, 'Administrador inicial',
     'Usuario inicial de CarWash', 'Solo se crea si la base no tiene usuarios activos; los existentes se conservan. Use de 4 a 64 caracteres ASCII. No hay contrasena predeterminada.');
   UserPage.Add('Usuario:', False);
+  UserPage.Values[0] := 'master';
   UserPage.Add('Contrasena:', True);
   UserPage.Add('Confirmar contrasena:', True);
   UrlPage := CreateInputQueryPage(UserPage.ID, 'Conexion del escritorio',
@@ -130,9 +175,21 @@ end;
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   Result := ((PageID = DatabasePage.ID) and not WizardIsComponentSelected('api')) or
+    ((PageID = PortPage.ID) and not WizardIsComponentSelected('api')) or
     ((PageID = BackupPage.ID) and not WizardIsComponentSelected('api')) or
     ((PageID = UserPage.ID) and not WizardIsComponentSelected('api')) or
-    ((PageID = UrlPage.ID) and (not WizardIsComponentSelected('desktop') or WizardIsComponentSelected('api')));
+    ((PageID = UrlPage.ID) and (not IsDesktopSelected or WizardIsComponentSelected('api')));
+end;
+
+function ValidPort(Value: String): Boolean;
+var
+  Index, Port: Integer;
+begin
+  Result := Length(Value) > 0;
+  for Index := 1 to Length(Value) do
+    if (Value[Index] < '0') or (Value[Index] > '9') then Result := False;
+  Port := StrToIntDef(Value, 0);
+  Result := Result and (Port >= 1) and (Port <= 65535);
 end;
 
 function ValidCredential(Value: String): Boolean;
@@ -147,7 +204,8 @@ function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
   if CurPageID = wpSelectComponents then
-    Result := WizardIsComponentSelected('desktop') or WizardIsComponentSelected('api');
+    Result := IsDesktopSelected or WizardIsComponentSelected('api');
+  if CurPageID = PortPage.ID then Result := ValidPort(PortPage.Values[0]);
   if CurPageID = DatabasePage.ID then begin
     if WizardIsComponentSelected('api\newdb') then Result := not FileExists(DatabasePage.Values[0])
     else Result := FileExists(DatabasePage.Values[0]);
@@ -155,7 +213,7 @@ begin
   if CurPageID = UserPage.ID then
     Result := ValidCredential(UserPage.Values[0]) and ValidCredential(UserPage.Values[1]) and (UserPage.Values[1] = UserPage.Values[2]);
   if CurPageID = BackupPage.ID then Result := Length(Trim(BackupPage.Values[0])) > 3;
-  if not Result then MsgBox('Revise la seleccion: base nueva no puede reemplazar un archivo existente; API sin base nueva requiere una base existente, la carpeta de respaldo debe ser valida y las claves deben coincidir.', mbError, MB_OK);
+  if not Result then MsgBox('Revise la seleccion: el puerto debe estar entre 1 y 65535; base nueva no puede reemplazar un archivo existente; API sin base nueva requiere una base existente, la carpeta de respaldo debe ser valida y las claves deben coincidir.', mbError, MB_OK);
 end;
 
 function RunPrerequisite(Name, Arguments: String): String;
@@ -177,15 +235,16 @@ begin
   WriteSelection;
   ExtractTemporaryFile('configure.ps1');
   if not Configure('Validate', False) then begin
-    Result := 'La configuracion no es valida. Revise URL, ruta de base, carpeta de respaldo y credenciales.';
+    Result := 'La configuracion no es valida. Revise puerto, perfil Wi-Fi, URL, ruta de base, carpeta de respaldo y credenciales.';
     Exit;
   end;
-  if WizardIsComponentSelected('desktop') and
+  if IsDesktopSelected and
     (not RegQueryDWordValue(HKLM, 'SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full', 'Release', Release) or (Release < 533320)) then
     Result := RunPrerequisite('net481.exe', '/q /norestart');
-  if Result = '' then Result := RunPrerequisite('vc_redist.x64.exe', '/install /quiet /norestart');
+  if (Result = '') and IsDesktopSelected then
+    Result := RunPrerequisite('vc_redist.x64.exe', '/install /quiet /norestart');
   if (Result = '') and not Configure('Stop', False) then
-    Result := 'No se pudo preparar la API: revise si ya existe otra instalacion o si el puerto 5197 esta ocupado.';
+    Result := 'No se pudo preparar la API: revise si ya existe otra instalacion o si el puerto ' + PortPage.Values[0] + ' esta ocupado.';
   NeedsRestart := RestartPending;
 end;
 

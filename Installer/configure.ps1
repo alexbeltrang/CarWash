@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory)] [string] $SelectionPath,
     [Parameter(Mandatory)] [string] $InstallDir,
     [ValidateSet('Validate', 'Stop', 'Install')] [string] $Mode = 'Install',
+    [switch] $CheckWifiProfile,
     [switch] $SkipStart
 )
 $ErrorActionPreference = 'Stop'
@@ -19,6 +20,14 @@ function Test-Selection {
             $uri.AbsolutePath -ne '/') { throw 'Ingrese una URL base HTTP/HTTPS sin usuario, clave, ruta ni parametros.' }
     }
     if ($selection.Api) {
+        $apiPort = 0
+        $apiPortText = [string]$selection.ApiPort
+        if ($apiPortText -notmatch '^\d{1,5}$' -or
+            -not [int]::TryParse($apiPortText, [ref]$apiPort) -or
+            $apiPort -lt 1 -or $apiPort -gt 65535) {
+            throw 'El puerto de la API debe ser un numero entre 1 y 65535.'
+        }
+        $selection.ApiPort = $apiPort
         $backup = [IO.Path]::GetFullPath($selection.BackupDirectory).TrimEnd('\')
         if ($selection.BackupDirectory -notmatch '^[A-Za-z]:[\\/]' -or $backup.Length -le 3 -or
             $backup -match '\\AppData\\(Local|Roaming)\\CarWash(\\|$)' -or
@@ -83,6 +92,12 @@ function Get-OwnedBackupTask {
 }
 
 Test-Selection
+if ($CheckWifiProfile -and $selection.Api) {
+    $wifiProfiles = @(Get-NetConnectionProfile -InterfaceAlias 'Wi-Fi' -ErrorAction Stop)
+    if ($wifiProfiles.Count -eq 0) {
+        throw 'No se encontro un perfil conectado para la interfaz Wi-Fi. Conecte la red Wi-Fi y vuelva a intentarlo.'
+    }
+}
 if ($Mode -eq 'Validate') { Write-Output 'Seleccion valida.'; return }
 if ($Mode -eq 'Stop') {
     if ($selection.Api) {
@@ -94,8 +109,8 @@ if ($Mode -eq 'Stop') {
         Get-CimInstance Win32_Process -Filter "Name = 'Carwash.API.exe'" |
             Where-Object { $_.ExecutablePath -eq $apiExe } |
             ForEach-Object { Stop-Process -Id $_.ProcessId -ErrorAction Stop }
-        if (Get-NetTCPConnection -LocalPort 5197 -State Listen -ErrorAction SilentlyContinue) {
-            throw 'El puerto 5197 esta ocupado por otra aplicacion. No se continuara.'
+        if (Get-NetTCPConnection -LocalPort $selection.ApiPort -State Listen -ErrorAction SilentlyContinue) {
+            throw "El puerto $($selection.ApiPort) esta ocupado por otra aplicacion. No se continuara."
         }
     }
     return
@@ -115,11 +130,13 @@ try {
         InstallDir = [IO.Path]::GetFullPath($InstallDir).TrimEnd('\')
         Desktop = ($selection.Desktop -or (Test-Path (Join-Path $InstallDir 'Desktop\CarWash.exe')))
         Api = ($selection.Api -or (Test-Path (Join-Path $InstallDir 'Api\Carwash.API.exe')))
+        ApiPort = 0
         DatabasePath = ''
         BackupDirectory = ''
         CreatedDirectories = $createdDirectories
     }
     if ($selection.Api) {
+        $installation.ApiPort = $selection.ApiPort
         $installation.DatabasePath = $selection.DatabasePath
         $installation.BackupDirectory = [IO.Path]::GetFullPath($selection.BackupDirectory).TrimEnd('\')
     }
@@ -185,7 +202,7 @@ try {
             ConfigFiles = @((Join-Path $apiDir 'appsettings.json'), (Join-Path $env:ProgramData 'SplashCar\email.json'), (Join-Path $env:ProgramData 'SplashCar\printing.json'))
         } | ConvertTo-Json -Depth 5 | Set-Content $backupConfiguration -Encoding UTF8
         $action = New-ScheduledTaskAction -Execute 'powershell.exe' -WorkingDirectory $apiDir `
-            -Argument ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $apiDir + '\run-api.ps1" -InstallDir "' + $apiDir + '" -Port 5197')
+            -Argument ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $apiDir + '\run-api.ps1" -InstallDir "' + $apiDir + '" -Port ' + $selection.ApiPort)
         $trigger = New-ScheduledTaskTrigger -AtStartup
         $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
         $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable `
@@ -199,10 +216,13 @@ try {
             -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
         $null = Register-ScheduledTask -TaskName 'CarWashBackup' -Action $backupAction -Trigger $backupTrigger -Principal $principal `
             -Settings $backupSettings -Description 'Respaldo SQLite CarWash cada hora' -Force
-        if (-not (Get-NetFirewallRule -DisplayName 'CarWash API LAN' -ErrorAction SilentlyContinue)) {
-            $null = New-NetFirewallRule -DisplayName 'CarWash API LAN' -Direction Inbound -Action Allow `
-                -Protocol TCP -LocalPort 5197 -Profile Private -RemoteAddress LocalSubnet
+        Set-NetConnectionProfile -InterfaceAlias 'Wi-Fi' -NetworkCategory Private -ErrorAction Stop
+        $existingFirewallRules = @(Get-NetFirewallRule -DisplayName 'CarWash API LAN' -ErrorAction SilentlyContinue)
+        if ($existingFirewallRules.Count -gt 0) {
+            $existingFirewallRules | Remove-NetFirewallRule -ErrorAction Stop
         }
+        $null = New-NetFirewallRule -DisplayName 'CarWash API LAN' -Direction Inbound -Action Allow `
+            -Protocol TCP -LocalPort $selection.ApiPort -Profile Private -RemoteAddress LocalSubnet
         if (-not $SkipStart) {
             Start-ScheduledTask -TaskName 'CarWashApi'
             Start-ScheduledTask -TaskName 'CarWashBackup'

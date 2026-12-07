@@ -1,11 +1,11 @@
 #requires -Version 5.1
-param([switch] $VerifyPayload)
+param([switch] $VerifyPayload, [switch] $ApiOnly)
 $ErrorActionPreference = 'Stop'
 $folder = Join-Path ([IO.Path]::GetTempPath()) ('CarWash.SetupTests-' + [guid]::NewGuid().ToString('N'))
 $null = New-Item $folder -ItemType Directory
 try {
     $selectionPath = Join-Path $folder 'selection.json'
-    $selection = [ordered]@{ Desktop = $true; Api = $false; NewDatabase = $false; ApiUrl = 'http://192.168.1.10:5197';
+    $selection = [ordered]@{ Desktop = $true; Api = $false; NewDatabase = $false; ApiPort = 5197; ApiUrl = 'http://192.168.1.10:5197';
         DatabasePath = (Join-Path $folder 'new.db'); BackupDirectory = ($folder + '-backups'); Usuario = 'fixture-admin'; Clave = 'FixtureOnly42!' }
     function Assert-Selection([bool] $accepted) {
         $selection | ConvertTo-Json | Set-Content $selectionPath -Encoding UTF8
@@ -22,12 +22,19 @@ try {
     [IO.File]::WriteAllText($selection.DatabasePath, 'fixture')
     $hash = (Get-FileHash $selection.DatabasePath).Hash
     Assert-Selection $true
+    $selection.ApiPort = 1; Assert-Selection $true
+    $selection.ApiPort = 65535; Assert-Selection $true
+    foreach ($invalidPort in @('abc', 0, 65536, -1)) {
+        $selection.ApiPort = $invalidPort
+        Assert-Selection $false
+    }
+    $selection.ApiPort = 5197
     $selection.NewDatabase = $true; Assert-Selection $false
     if ((Get-FileHash $selection.DatabasePath).Hash -ne $hash) { throw 'Base existente modificada.' }
     $selection.Api = $false; $selection.NewDatabase = $false; Assert-Selection $false
     $selection.Desktop = $true; $selection.ApiUrl = 'https://user:secret@example.invalid'; Assert-Selection $false
     $selection.ApiUrl = 'https://example.invalid'; Assert-Selection $true
-    Write-Output 'PASS: 10 combinaciones escritorio/API/base y proteccion de base existente; sin tareas ni instalaciones.'
+    Write-Output 'PASS: selecciones escritorio/API/base, puertos validos/invalidos y proteccion de base existente.'
     $selection.Api = $true
     $backupDestination = $selection.BackupDirectory
     foreach ($unsafeDestination in @($folder, (Join-Path $folder 'backups'), (Join-Path $env:ProgramData 'SplashCar\backups'), [IO.Path]::GetPathRoot($folder), $selection.DatabasePath)) {
@@ -52,21 +59,89 @@ try {
     $selection.Api = $false
     $selection.BackupDirectory = $backupDestination
     Write-Output 'PASS: destinos de respaldo internos/raiz/archivo/enlace/ajenos rechazados antes de instalar; carpeta propia aceptada.'
-    $null = New-Item (Join-Path $folder 'Desktop'), (Join-Path $folder 'Templates') -ItemType Directory
-    $desktopConfig = Join-Path $PSScriptRoot 'staging\desktop\CarWash.exe.config'
-    Copy-Item $desktopConfig (Join-Path $folder 'Desktop\CarWash.exe.config')
-    Copy-Item $desktopConfig (Join-Path $folder 'Templates\desktop.config')
-    [xml]$config = Get-Content (Join-Path $folder 'Desktop\CarWash.exe.config')
-    $entry = $config.CreateElement('add'); $entry.SetAttribute('key', 'InstallerFixture'); $entry.SetAttribute('value', 'keep')
-    $null = $config.configuration.appSettings.AppendChild($entry)
-    $config.Save((Join-Path $folder 'Desktop\CarWash.exe.config'))
+    $networkFixture = @{ Profiles = @([pscustomobject]@{ InterfaceAlias = 'Wi-Fi' }); GetCount = 0; SetCount = 0; LastSet = $null }
+    function Get-NetConnectionProfile {
+        [CmdletBinding()]
+        param([string] $InterfaceAlias)
+        $networkFixture.GetCount++
+        if ($InterfaceAlias -ne 'Wi-Fi') { throw 'Interfaz Wi-Fi inesperada en la prueba.' }
+        return $networkFixture.Profiles
+    }
+    function Set-NetConnectionProfile {
+        [CmdletBinding()]
+        param([string] $InterfaceAlias, [string] $NetworkCategory)
+        $networkFixture.SetCount++
+        $networkFixture.LastSet = [pscustomobject]@{ InterfaceAlias = $InterfaceAlias; NetworkCategory = $NetworkCategory }
+    }
+    $selection.Api = $true
+    $selection.Desktop = $false
+    $networkFixture.Profiles = @()
     $selection | ConvertTo-Json | Set-Content $selectionPath -Encoding UTF8
-    & "$PSScriptRoot\configure.ps1" -SelectionPath $selectionPath -InstallDir $folder -Mode Install | Out-Null
-    [xml]$config = Get-Content (Join-Path $folder 'Desktop\CarWash.exe.config')
-    if (($config.configuration.appSettings.add | Where-Object { $_.key -eq 'InstallerFixture' }).value -ne 'keep' -or
-        ($config.configuration.appSettings.add | Where-Object { $_.key -eq 'ApiBaseUrl' }).value -ne 'https://example.invalid' -or
-        (Test-Path $selectionPath)) { throw 'No se preserva configuracion o no se elimina seleccion temporal.' }
-    Write-Output 'PASS: configuracion de escritorio conserva ajustes y elimina seleccion temporal.'
+    $wifiCheckFailed = $false
+    try { & "$PSScriptRoot\configure.ps1" -SelectionPath $selectionPath -InstallDir $folder -Mode Validate -CheckWifiProfile | Out-Null }
+    catch { $wifiCheckFailed = $true }
+    if (-not $wifiCheckFailed -or $networkFixture.SetCount -ne 0 -or $networkFixture.GetCount -ne 1) {
+        throw 'La prevalidacion debe rechazar Wi-Fi desconectado sin cambiar el perfil.'
+    }
+    $networkFixture.Profiles = @([pscustomobject]@{ InterfaceAlias = 'Wi-Fi' })
+    $selection.Api = $false
+    $selection.Desktop = $true
+    $selection | ConvertTo-Json | Set-Content $selectionPath -Encoding UTF8
+    & "$PSScriptRoot\configure.ps1" -SelectionPath $selectionPath -InstallDir $folder -Mode Validate -CheckWifiProfile | Out-Null
+    if ($networkFixture.GetCount -ne 1 -or $networkFixture.SetCount -ne 0) {
+        throw 'Una validacion sin API no debe consultar ni cambiar el perfil Wi-Fi.'
+    }
+    function Test-PortConflict {
+        $portFixture = @{ CheckedPort = $null; Occupied = $false }
+        function Get-ScheduledTask {
+            [CmdletBinding()]
+            param($TaskName)
+        }
+        function Stop-ScheduledTask { param($TaskName) }
+        function Get-CimInstance { param($ClassName, $Filter) }
+        function Get-NetTCPConnection {
+            [CmdletBinding()]
+            param($LocalPort, $State)
+            $portFixture.CheckedPort = $LocalPort
+            if ($portFixture.Occupied) { [pscustomobject]@{ LocalPort = $LocalPort; State = $State } }
+        }
+        $selection.Api = $true
+        $selection.Desktop = $false
+        $selection.ApiPort = 5473
+        $selection | ConvertTo-Json | Set-Content $selectionPath -Encoding UTF8
+        & "$PSScriptRoot\configure.ps1" -SelectionPath $selectionPath -InstallDir $folder -Mode Stop
+        if ($portFixture.CheckedPort -ne 5473) { throw 'La deteccion no consulto el puerto elegido.' }
+        $portFixture.Occupied = $true
+        $selection | ConvertTo-Json | Set-Content $selectionPath -Encoding UTF8
+        $failed = $false
+        try { & "$PSScriptRoot\configure.ps1" -SelectionPath $selectionPath -InstallDir $folder -Mode Stop }
+        catch { $failed = $_.Exception.Message -like '*5473*' }
+        if (-not $failed) { throw 'La deteccion debe detener la instalacion cuando el puerto elegido esta ocupado.' }
+        Remove-Item $selectionPath -Force -ErrorAction SilentlyContinue
+    }
+    Test-PortConflict
+    Write-Output 'PASS: deteccion de puerto ocupado usa el puerto seleccionado.'
+    $selection.Api = $false
+    $selection.Desktop = $true
+    if (-not $ApiOnly) {
+        $null = New-Item (Join-Path $folder 'Desktop'), (Join-Path $folder 'Templates') -ItemType Directory
+        $desktopConfig = Join-Path $PSScriptRoot 'staging\desktop\CarWash.exe.config'
+        Copy-Item $desktopConfig (Join-Path $folder 'Desktop\CarWash.exe.config')
+        Copy-Item $desktopConfig (Join-Path $folder 'Templates\desktop.config')
+        [xml]$config = Get-Content (Join-Path $folder 'Desktop\CarWash.exe.config')
+        $entry = $config.CreateElement('add'); $entry.SetAttribute('key', 'InstallerFixture'); $entry.SetAttribute('value', 'keep')
+        $null = $config.configuration.appSettings.AppendChild($entry)
+        $config.Save((Join-Path $folder 'Desktop\CarWash.exe.config'))
+        $selection | ConvertTo-Json | Set-Content $selectionPath -Encoding UTF8
+        & "$PSScriptRoot\configure.ps1" -SelectionPath $selectionPath -InstallDir $folder -Mode Install | Out-Null
+        [xml]$config = Get-Content (Join-Path $folder 'Desktop\CarWash.exe.config')
+        if (($config.configuration.appSettings.add | Where-Object { $_.key -eq 'InstallerFixture' }).value -ne 'keep' -or
+            ($config.configuration.appSettings.add | Where-Object { $_.key -eq 'ApiBaseUrl' }).value -ne 'https://example.invalid' -or
+            (Test-Path $selectionPath) -or $networkFixture.SetCount -ne 0) {
+            throw 'No se preserva configuracion, se cambia Wi-Fi sin API o no se elimina seleccion temporal.'
+        }
+        Write-Output 'PASS: configuracion de escritorio conserva ajustes y elimina seleccion temporal.'
+    }
     function Test-Uninstall {
         $cleanupRoot = Join-Path $folder 'cleanup'
         $null = New-Item $cleanupRoot -ItemType Directory
@@ -170,7 +245,14 @@ try {
     Test-Uninstall
     if ($VerifyPayload) {
         $staging = Join-Path $PSScriptRoot 'staging'
-        foreach ($item in (Get-Content "$staging\payload-manifest.json" -Raw | ConvertFrom-Json)) {
+        $manifest = @(Get-Content "$staging\payload-manifest.json" -Raw | ConvertFrom-Json)
+        if ($ApiOnly) {
+            if ((Test-Path (Join-Path $staging 'desktop')) -or
+                @($manifest | Where-Object { $_.File -match '^desktop\\' -or $_.File -in @('net481.exe', 'vc_redist.x64.exe') }).Count -gt 0) {
+                throw 'El payload API-only contiene archivos de escritorio o sus prerrequisitos.'
+            }
+        }
+        foreach ($item in $manifest) {
             $path = Join-Path $staging $item.File
             if ($item.File -in @('net481.exe', 'vc_redist.x64.exe')) { $path = Join-Path "$PSScriptRoot\cache" $item.File }
             if ((Get-FileHash $path).Hash -ne $item.SHA256) { throw 'Payload no coincide con su manifiesto.' }
@@ -180,7 +262,7 @@ try {
         $seeder = Join-Path $staging 'api\CarWashSeeder.exe'
         & $seeder --verify-empty $database
         if ($LASTEXITCODE -ne 0) { throw 'Base empaquetada no esta vacia.' }
-        @{ Usuario = 'fixture-admin'; Clave = 'FixtureOnly42!' } | ConvertTo-Json | Set-Content $selectionPath -Encoding UTF8
+        @{ Usuario = 'master'; Clave = 'FixtureOnly42!' } | ConvertTo-Json | Set-Content $selectionPath -Encoding UTF8
         & $seeder $database $selectionPath
         if ($LASTEXITCODE -ne 0 -or (Test-Path $selectionPath)) { throw 'Sembrador no crea administrador o no borra seleccion.' }
         $databaseHash = (Get-FileHash $database).Hash
@@ -200,7 +282,11 @@ try {
         Copy-Item "$staging\api" (Join-Path $folder 'Api') -Recurse
         Copy-Item "$staging\empty.db" (Join-Path $folder 'empty.db')
         $null = New-Item (Join-Path $folder 'SplashCar') -ItemType Directory
-        $systemFixture = @{ Task = $null; Firewall = $null; BackupTask = $null; BackupTrigger = $null; BackupSettings = $null }
+        $systemFixture = @{
+            Task = $null; Firewall = [pscustomobject]@{ Port = 5197; Profile = 'Private'; RemoteAddress = 'LocalSubnet' }
+            FirewallRule = [pscustomobject]@{ DisplayName = 'CarWash API LAN' }; FirewallRemoved = $false
+            BackupTask = $null; BackupTrigger = $null; BackupSettings = $null
+        }
         function icacls.exe { $global:LASTEXITCODE = 0 }
         function Get-ScheduledTask { }
         function New-ScheduledTaskAction {
@@ -224,15 +310,30 @@ try {
                 $systemFixture.BackupSettings = $Settings
             } else { $systemFixture.Task = $Action }
         }
-        function Get-NetFirewallRule { }
+        function Get-NetFirewallRule {
+            [CmdletBinding()]
+            param($DisplayName)
+            if ($DisplayName -eq 'CarWash API LAN') { return $systemFixture.FirewallRule }
+        }
+        function Remove-NetFirewallRule {
+            [CmdletBinding()]
+            param([Parameter(ValueFromPipeline)] $InputObject)
+            process {
+                $systemFixture.FirewallRule = $null
+                $systemFixture.FirewallRemoved = $true
+            }
+        }
         function New-NetFirewallRule {
+            [CmdletBinding()]
             param($DisplayName, $Direction, $Action, $Protocol, $LocalPort, $Profile, $RemoteAddress)
             $systemFixture.Firewall = [pscustomobject]@{ Port = $LocalPort; Profile = $Profile; RemoteAddress = $RemoteAddress }
+            $systemFixture.FirewallRule = [pscustomobject]@{ DisplayName = $DisplayName }
         }
         function Start-ScheduledTask { throw 'La prueba no debe iniciar una tarea.' }
         $originalProgramData = $env:ProgramData
         try {
             $env:ProgramData = $folder
+            $selection.Usuario = 'master'
             foreach ($databaseCase in @('populated', 'new', 'empty')) {
                 $newDatabase = $databaseCase -eq 'new'
                 $systemFixture.Task = $null
@@ -240,8 +341,9 @@ try {
                 $apiFixture = Get-Content (Join-Path $folder 'Api\appsettings.json') -Raw | ConvertFrom-Json
                 $apiFixture | Add-Member -NotePropertyName InstallerFixture -NotePropertyValue 'keep' -Force
                 $apiFixture | ConvertTo-Json -Depth 20 | Set-Content (Join-Path $folder 'Api\appsettings.json') -Encoding UTF8
-                $selection.Desktop = $true; $selection.Api = $true; $selection.NewDatabase = $newDatabase
-                $selection.ApiUrl = 'http://localhost:5197'
+                $selection.Desktop = -not $ApiOnly; $selection.Api = $true; $selection.NewDatabase = $newDatabase
+                $selection.ApiPort = 5473
+                $selection.ApiUrl = 'http://localhost:' + $selection.ApiPort
                 $selection.DatabasePath = $database
                 if ($newDatabase) { $selection.DatabasePath = Join-Path $folder 'combined-new.db' }
                 if ($databaseCase -eq 'empty') {
@@ -250,25 +352,37 @@ try {
                 }
                 $selection | ConvertTo-Json | Set-Content $selectionPath -Encoding UTF8
                 & "$PSScriptRoot\configure.ps1" -SelectionPath $selectionPath -InstallDir $folder -Mode Install -SkipStart | Out-Null
-                [xml]$combinedDesktop = Get-Content (Join-Path $folder 'Desktop\CarWash.exe.config')
                 $apiFixture = Get-Content (Join-Path $folder 'Api\appsettings.json') -Raw | ConvertFrom-Json
-                if (($combinedDesktop.configuration.appSettings.add | Where-Object { $_.key -eq 'ApiBaseUrl' }).value -ne $selection.ApiUrl -or
-                    ($combinedDesktop.configuration.appSettings.add | Where-Object { $_.key -eq 'InstallerFixture' }).value -ne 'keep' -or
-                    $apiFixture.InstallerFixture -ne 'keep' -or
+                $desktopMismatch = $false
+                if ($ApiOnly) {
+                    $desktopMismatch = Test-Path (Join-Path $folder 'Desktop')
+                } else {
+                    [xml]$combinedDesktop = Get-Content (Join-Path $folder 'Desktop\CarWash.exe.config')
+                    $desktopMismatch = ($combinedDesktop.configuration.appSettings.add | Where-Object { $_.key -eq 'ApiBaseUrl' }).value -ne $selection.ApiUrl -or
+                        ($combinedDesktop.configuration.appSettings.add | Where-Object { $_.key -eq 'InstallerFixture' }).value -ne 'keep'
+                }
+                if ($desktopMismatch -or $apiFixture.InstallerFixture -ne 'keep' -or
                     $apiFixture.ConnectionStrings.DefaultConnection -ne ('Data Source="' + $selection.DatabasePath + '"') -or
                     -not (Test-Path $selection.DatabasePath) -or (Test-Path $selectionPath) -or
                     $null -eq $systemFixture.Task -or $systemFixture.Task.Execute -ne 'powershell.exe' -or
+                    $systemFixture.Task.Arguments -notlike '*-Port 5473' -or
                     $null -eq $systemFixture.BackupTask -or $systemFixture.BackupTask.Execute -notlike '*CarWashSeeder.exe' -or
                     $systemFixture.BackupTrigger.Interval.TotalHours -ne 1 -or $systemFixture.BackupSettings.MultipleInstances -ne 'IgnoreNew' -or
                     -not (Test-Path (Join-Path $folder 'backup-settings.json')) -or
-                    $null -eq $systemFixture.Firewall -or $systemFixture.Firewall.Port -ne 5197 -or
+                    $null -eq $systemFixture.Firewall -or $systemFixture.Firewall.Port -ne 5473 -or
                     $systemFixture.Firewall.Profile -ne 'Private' -or $systemFixture.Firewall.RemoteAddress -ne 'LocalSubnet' -or
+                    -not $systemFixture.FirewallRemoved -or $networkFixture.LastSet.InterfaceAlias -ne 'Wi-Fi' -or
+                    $networkFixture.LastSet.NetworkCategory -ne 'Private' -or
                     (Get-FileHash $database).Hash -ne $databaseHash) {
                     throw 'Fallo configuracion conjunta escritorio/API o conservacion de datos.'
                 }
             }
         } finally { $env:ProgramData = $originalProgramData }
-        Write-Output 'PASS: configuracion conjunta con base nueva, existente sin usuarios y existente poblada sin cambios; tareas/firewall simulados.'
+        if ($ApiOnly) {
+            Write-Output 'PASS: API-only con base nueva, existente sin usuarios y existente poblada; sin escritorio, tareas/firewall simulados.'
+        } else {
+            Write-Output 'PASS: configuracion conjunta con base nueva, existente sin usuarios y existente poblada sin cambios; tareas/firewall simulados.'
+        }
         $listener = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0)
         $listener.Start(); $port = $listener.LocalEndpoint.Port; $listener.Stop()
         $start = New-Object Diagnostics.ProcessStartInfo
@@ -304,10 +418,10 @@ try {
                     } finally { $transform.Dispose() }
                 } finally { $cipher.Dispose() }
             }
-            $body = @{ UserName = (Protect-Fixture 'fixture-admin'); Password = (Protect-Fixture 'FixtureOnly42!') } | ConvertTo-Json
+            $body = @{ UserName = (Protect-Fixture 'master'); Password = (Protect-Fixture 'FixtureOnly42!') } | ConvertTo-Json
             $login = Invoke-RestMethod "http://127.0.0.1:$port/api/auth/login" -Method Post -ContentType 'application/json' -Body $body -TimeoutSec 10
             if (-not $login.esValido -or -not $login.accessToken) { throw 'No se puede iniciar sesion con el administrador de prueba.' }
-            Write-Output 'PASS: API autocontenida inicia sin DOTNET_ROOT instalado y autentica administrador temporal; sin instalaciones/tareas/envios.'
+            Write-Output 'PASS: API autocontenida inicia sin DOTNET_ROOT instalado y autentica master temporal; sin instalaciones/tareas/envios.'
         } finally {
             if (-not $process.HasExited) { $process.Kill(); $process.WaitForExit() }
             $process.Dispose()
