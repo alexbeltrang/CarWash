@@ -111,6 +111,7 @@
     <Compile Include="Controladores\CajaDiariaController.cs" />
     <Compile Include="Controladores\ClienteCreditoController.cs" />
     <Compile Include="Controladores\FormaPagoController.cs" />
+    <Compile Include="Controladores\FormaPagoAdministracionController.cs" />
     <Compile Include="Controladores\GastosCajaController.cs" />
     <Compile Include="Controladores\LoginController.cs" />
     <Compile Include="Controladores\OperarioComisionesController.cs" />
@@ -125,6 +126,7 @@
     <Compile Include="Controladores\CajaComandosClient.cs" />
     <Compile Include="Controladores\ServiciosController.cs" />
     <Compile Include="Controladores\TipoVehiculoController.cs" />
+    <Compile Include="Controladores\TipoVehiculoAdministracionController.cs" />
     <Compile Include="Controladores\TurnosController.cs" />
     <Compile Include="Controladores\TurnosDiariosController.cs" />
     <Compile Include="Controladores\TurnosMovimientosController.cs" />
@@ -152,6 +154,8 @@
     <Compile Include="DTOs\PorcentajeOperadorDTO.cs" />
     <Compile Include="DTOs\ServicioListaDTO.cs" />
     <Compile Include="DTOs\ServicioAdministracionDTO.cs" />
+    <Compile Include="DTOs\TipoVehiculoAdministracionDTO.cs" />
+    <Compile Include="DTOs\FormaPagoAdministracionDTO.cs" />
     <Compile Include="DTOs\TurnoCancelacionesDTO.cs" />
     <Compile Include="DTOs\ServicioListaGestionVehDTO.cs" />
     <Compile Include="DTOs\ServicioNominaDTO.cs" />
@@ -197,6 +201,12 @@
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Presentacion\Administracion\FrmAdministracionUsuarios.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Presentacion\Administracion\FrmAdministracionTiposVehiculo.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Presentacion\Administracion\FrmAdministracionFormasPago.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Presentacion\Operacion\FrmFactura.cs">

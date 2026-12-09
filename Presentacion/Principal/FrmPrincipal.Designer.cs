@@ -36,11 +36,13 @@ namespace CarWash.Presentacion.Principal
             this.sistemaToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.abrirCajaToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.cerrarCajaToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.administracionTiposVehiculoMenu = new System.Windows.Forms.ToolStripMenuItem();
+            this.administracionFormasPagoMenu = new System.Windows.Forms.ToolStripMenuItem();
             this.serviciosPorVehiculoMenu = new System.Windows.Forms.ToolStripMenuItem();
-            this.administracionOperariosMenu = new System.Windows.Forms.ToolStripMenuItem();
-            this.administracionUsuariosMenu = new System.Windows.Forms.ToolStripMenuItem();
             this.festivosToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.plantillasWhatsAppMenu = new System.Windows.Forms.ToolStripMenuItem();
+            this.administracionOperariosMenu = new System.Windows.Forms.ToolStripMenuItem();
+            this.administracionUsuariosMenu = new System.Windows.Forms.ToolStripMenuItem();
             this.administraciónToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.OperacionAutoLavadoToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.registrarGastoToolStripMenuItem1 = new System.Windows.Forms.ToolStripMenuItem();
@@ -57,15 +59,14 @@ namespace CarWash.Presentacion.Principal
             this.consultasToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.mocimientosToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.historialCierresToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.jornadaOperariosToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.panelContent.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.splitContainer1)).BeginInit();
             this.splitContainer1.SuspendLayout();
             this.menuStrip1.SuspendLayout();
             this.SuspendLayout();
-            //
+            // 
             // panelContent
-            //
+            // 
             this.panelContent.BackColor = System.Drawing.Color.White;
             this.panelContent.Controls.Add(this.splitContainer1);
             this.panelContent.Dock = System.Windows.Forms.DockStyle.Fill;
@@ -112,7 +113,8 @@ namespace CarWash.Presentacion.Principal
             this.sistemaToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.abrirCajaToolStripMenuItem,
             this.cerrarCajaToolStripMenuItem,
-            this.jornadaOperariosToolStripMenuItem,
+            this.administracionTiposVehiculoMenu,
+            this.administracionFormasPagoMenu,
             this.serviciosPorVehiculoMenu,
             this.festivosToolStripMenuItem,
             this.plantillasWhatsAppMenu,
@@ -136,36 +138,50 @@ namespace CarWash.Presentacion.Principal
             this.cerrarCajaToolStripMenuItem.Text = "&Cerrar Caja";
             this.cerrarCajaToolStripMenuItem.Click += new System.EventHandler(this.cerrarCajaToolStripMenuItem_Click);
             // 
+            // administracionTiposVehiculoMenu
+            // 
+            this.administracionTiposVehiculoMenu.Name = "administracionTiposVehiculoMenu";
+            this.administracionTiposVehiculoMenu.Size = new System.Drawing.Size(274, 24);
+            this.administracionTiposVehiculoMenu.Text = "Tipos de vehículo";
+            this.administracionTiposVehiculoMenu.Click += new System.EventHandler(this.AdministracionTiposVehiculoMenu_Click);
+            // 
+            // administracionFormasPagoMenu
+            // 
+            this.administracionFormasPagoMenu.Name = "administracionFormasPagoMenu";
+            this.administracionFormasPagoMenu.Size = new System.Drawing.Size(274, 24);
+            this.administracionFormasPagoMenu.Text = "Formas de pago";
+            this.administracionFormasPagoMenu.Click += new System.EventHandler(this.AdministracionFormasPagoMenu_Click);
+            // 
             // serviciosPorVehiculoMenu
             // 
             this.serviciosPorVehiculoMenu.Name = "serviciosPorVehiculoMenu";
             this.serviciosPorVehiculoMenu.Size = new System.Drawing.Size(274, 24);
             this.serviciosPorVehiculoMenu.Text = "Servicios por tipo de vehículo";
             this.serviciosPorVehiculoMenu.Click += new System.EventHandler(this.ServiciosPorVehiculoMenu_Click);
-            //
+            // 
             // festivosToolStripMenuItem
-            //
+            // 
             this.festivosToolStripMenuItem.Name = "festivosToolStripMenuItem";
             this.festivosToolStripMenuItem.Size = new System.Drawing.Size(274, 24);
             this.festivosToolStripMenuItem.Text = "Festivos";
             this.festivosToolStripMenuItem.Click += new System.EventHandler(this.FestivosMenu_Click);
-            //
+            // 
             // plantillasWhatsAppMenu
-            //
+            // 
             this.plantillasWhatsAppMenu.Name = "plantillasWhatsAppMenu";
             this.plantillasWhatsAppMenu.Size = new System.Drawing.Size(274, 24);
             this.plantillasWhatsAppMenu.Text = "Plantillas de WhatsApp";
             this.plantillasWhatsAppMenu.Click += new System.EventHandler(this.PlantillasWhatsAppMenu_Click);
-            //
+            // 
             // administracionOperariosMenu
             // 
             this.administracionOperariosMenu.Name = "administracionOperariosMenu";
             this.administracionOperariosMenu.Size = new System.Drawing.Size(274, 24);
             this.administracionOperariosMenu.Text = "Administración de operarios";
             this.administracionOperariosMenu.Click += new System.EventHandler(this.AdministracionOperariosMenu_Click);
-            //
+            // 
             // administracionUsuariosMenu
-            //
+            // 
             this.administracionUsuariosMenu.Name = "administracionUsuariosMenu";
             this.administracionUsuariosMenu.Size = new System.Drawing.Size(274, 24);
             this.administracionUsuariosMenu.Text = "Administración de usuarios";
@@ -286,22 +302,16 @@ namespace CarWash.Presentacion.Principal
             // mocimientosToolStripMenuItem
             // 
             this.mocimientosToolStripMenuItem.Name = "mocimientosToolStripMenuItem";
-            this.mocimientosToolStripMenuItem.Size = new System.Drawing.Size(164, 24);
+            this.mocimientosToolStripMenuItem.Size = new System.Drawing.Size(202, 24);
             this.mocimientosToolStripMenuItem.Text = "&Movimientos";
             this.mocimientosToolStripMenuItem.Click += new System.EventHandler(this.mocimientosToolStripMenuItem_Click);
-            //
+            // 
             // historialCierresToolStripMenuItem
-            //
+            // 
             this.historialCierresToolStripMenuItem.Name = "historialCierresToolStripMenuItem";
-            this.historialCierresToolStripMenuItem.Size = new System.Drawing.Size(220, 24);
+            this.historialCierresToolStripMenuItem.Size = new System.Drawing.Size(202, 24);
             this.historialCierresToolStripMenuItem.Text = "Historial de cierres";
             this.historialCierresToolStripMenuItem.Click += new System.EventHandler(this.historialCierresToolStripMenuItem_Click);
-            // 
-            // jornadaOperariosToolStripMenuItem
-            // 
-            this.jornadaOperariosToolStripMenuItem.Name = "jornadaOperariosToolStripMenuItem";
-            this.jornadaOperariosToolStripMenuItem.Size = new System.Drawing.Size(274, 24);
-            this.jornadaOperariosToolStripMenuItem.Text = "&Jornada Operarios";
             // 
             // FrmPrincipal
             // 
@@ -338,6 +348,8 @@ namespace CarWash.Presentacion.Principal
         private ToolStripMenuItem sistemaToolStripMenuItem;
         private ToolStripMenuItem abrirCajaToolStripMenuItem;
         private ToolStripMenuItem cerrarCajaToolStripMenuItem;
+        private ToolStripMenuItem administracionTiposVehiculoMenu;
+        private ToolStripMenuItem administracionFormasPagoMenu;
         private ToolStripMenuItem serviciosPorVehiculoMenu;
         private ToolStripMenuItem administracionOperariosMenu;
         private ToolStripMenuItem administracionUsuariosMenu;
@@ -361,6 +373,5 @@ namespace CarWash.Presentacion.Principal
         private ToolStripMenuItem retiroMenu;
         private ToolStripMenuItem facturasMenu;
         private ToolStripLabel empresaIdentity;
-        private ToolStripMenuItem jornadaOperariosToolStripMenuItem;
     }
 }

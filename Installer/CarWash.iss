@@ -276,6 +276,7 @@ begin
     if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
       '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\uninstall.ps1') +
       '" -InstallDir "' + ExpandConstant('{app}') + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
-      RaiseException('No se pudo completar la limpieza de CarWash. Revise permisos, archivos en uso u otras instalaciones. No se declara una desinstalacion completa.');
+      RaiseException('No se pudo completar la limpieza de CarWash. Revise permisos, archivos en uso u otras instalaciones. Detalle: "' +
+        ExpandConstant('{app}\uninstall.log') + '". No se declara una desinstalacion completa.');
   end;
 end;

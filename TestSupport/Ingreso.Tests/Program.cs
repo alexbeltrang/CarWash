@@ -1,6 +1,7 @@
 using CarWash.Controladores;
 using CarWash.DTOs;
 using CarWash.Entidades;
+using CarWash.Presentacion.Administracion;
 using CarWash.Presentacion.Operacion;
 using Newtonsoft.Json.Linq;
 using System;
@@ -19,7 +20,7 @@ using System.Windows.Forms;
 internal static class Program
 {
     [STAThread]
-    private static int Main()
+    private static int Main(string[] args)
     {
         var portProbe = new TcpListener(IPAddress.Loopback, 0);
         portProbe.Start();
@@ -37,6 +38,17 @@ internal static class Program
             listener.Prefixes.Add(origin + "/");
             listener.Start();
             SetSession(origin);
+            if (Array.IndexOf(args, "--admin-forms-only") >= 0)
+            {
+                SetSession(origin, true);
+                VerifyTipoVehiculoSaveResetsEditor(listener);
+                VerifyServicioSaveResetsEditor(listener);
+                VerifyFormaPagoSaveRefresh(listener);
+                VerifyOperarioSaveResetsEditor(listener);
+                listener.Stop();
+                Console.WriteLine("Administration form regression checks passed (loopback API only).");
+                return 0;
+            }
             using (var form = new FrmIngresoVehiculo())
             {
                 var validateCaja = typeof(FrmIngresoVehiculo).GetMethod("validaCajadiariaAsync",
@@ -109,20 +121,240 @@ internal static class Program
             VerifyUpdateRecovery(listener);
             VerifyUpdateLoad(listener, false);
             VerifyUpdateLoad(listener, true);
+            SetSession(origin, true);
+            VerifyTipoVehiculoSaveResetsEditor(listener);
+            VerifyServicioSaveResetsEditor(listener);
+            VerifyFormaPagoSaveRefresh(listener);
+            VerifyOperarioSaveResetsEditor(listener);
+            SetSession(origin);
             listener.Stop();
         }
-        Console.WriteLine("Ingreso regression checks passed (loopback API only).");
+        Console.WriteLine("Ingreso and administration form regression checks passed (loopback API only).");
         return 0;
     }
 
-    private static void SetSession(string origin)
+    private static void SetSession(string origin, bool isAdmin = false)
     {
         var session = typeof(TurnosController).Assembly.GetType("CarWash.Utilidades.clsConnection")!;
         session.GetMethod("SetApiSession")!.Invoke(null, new object[]
         {
             Convert.ToBase64String(new byte[32]).TrimEnd('=').Replace('+', '-').Replace('/', '_'),
-            origin, false
+            origin, isAdmin
         });
+    }
+
+    private static void VerifyTipoVehiculoSaveResetsEditor(HttpListener listener)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        using (var form = new FrmAdministracionTiposVehiculo())
+        {
+            var loadResponse = Reply(listener, 200,
+                "[{\"IdTipoVehiculo\":1,\"Nombre\":\"Automóvil\",\"IsDelete\":false}]");
+            var load = (Task)typeof(FrmAdministracionTiposVehiculo)
+                .GetMethod("CargarAsync", flags)!.Invoke(form, new object?[] { null })!;
+            Pump(load);
+            Verify(PumpResult(loadResponse).Path == "/api/TipoVehiculo/Administracion",
+                "vehicle type form loads its administrative catalog");
+
+            typeof(FrmAdministracionTiposVehiculo).GetMethod("CrearNuevo", flags)!.Invoke(form, null);
+            var nombre = (TextBox)typeof(FrmAdministracionTiposVehiculo).GetField("nombre", flags)!.GetValue(form)!;
+            nombre.Text = "Camioneta";
+
+            var saveResponse = Reply(listener, 201,
+                "{\"IdTipoVehiculo\":2,\"Nombre\":\"Camioneta\",\"IsDelete\":false}");
+            var save = (Task)typeof(FrmAdministracionTiposVehiculo)
+                .GetMethod("GuardarAsync", flags)!.Invoke(form, null)!;
+            var savedRequest = PumpResult(saveResponse);
+            var refreshResponse = Reply(listener, 200,
+                "[{\"IdTipoVehiculo\":1,\"Nombre\":\"Automóvil\",\"IsDelete\":false}," +
+                "{\"IdTipoVehiculo\":2,\"Nombre\":\"Camioneta\",\"IsDelete\":false}]");
+            Pump(save);
+            var refreshedRequest = PumpResult(refreshResponse);
+
+            var lista = (DataGridView)typeof(FrmAdministracionTiposVehiculo).GetField("lista", flags)!.GetValue(form)!;
+            var selectedId = typeof(FrmAdministracionTiposVehiculo).GetField("selectedId", flags)!.GetValue(form);
+            Verify(savedRequest.Path == "/api/TipoVehiculo/Administracion" &&
+                JObject.Parse(savedRequest.Body).Value<string>("Nombre") == "Camioneta",
+                "vehicle type form sends the saved value");
+            Verify(refreshedRequest.Path == "/api/TipoVehiculo/Administracion" &&
+                refreshedRequest.Method == "GET", "vehicle type form reloads the catalog after saving");
+            Verify(nombre.Text == "" && selectedId == null && lista.Rows.Count == 2 &&
+                lista.SelectedRows.Count == 0,
+                "vehicle type form clears its editor and selection after save");
+        }
+    }
+
+    private static void VerifyServicioSaveResetsEditor(HttpListener listener)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        using (var form = new FrmServiciosPorTipoVehiculo())
+        {
+            var tiposResponse = Reply(listener, 200,
+                "[{\"IdTipoVehiculo\":1,\"Nombre\":\"Automóvil\",\"IsDelete\":false}]");
+            var load = (Task)typeof(FrmServiciosPorTipoVehiculo)
+                .GetMethod("CargarAsync", flags)!.Invoke(form, new object?[] { null, null })!;
+            PumpResult(tiposResponse);
+
+            var catalogoResponse = Reply(listener, 200,
+                "{\"Servicios\":[{\"IdServicio\":7,\"Nombre\":\"Lavado\",\"IsDelete\":false," +
+                "\"Precios\":[{\"IdTipoVehiculo\":1,\"Precio\":30000,\"PrecioBaseComision\":20000}]}]," +
+                "\"TiposVehiculo\":[{\"IdTipoVehiculo\":1,\"Nombre\":\"Automóvil\",\"IsDelete\":false}]}");
+            Pump(load);
+            PumpResult(catalogoResponse);
+
+            var nombre = (TextBox)typeof(FrmServiciosPorTipoVehiculo).GetField("nombre", flags)!.GetValue(form)!;
+            var activo = (CheckBox)typeof(FrmServiciosPorTipoVehiculo).GetField("activo", flags)!.GetValue(form)!;
+            var aplicaTipo = (CheckBox)typeof(FrmServiciosPorTipoVehiculo).GetField("aplicaTipo", flags)!.GetValue(form)!;
+            var precio = (NumericUpDown)typeof(FrmServiciosPorTipoVehiculo).GetField("precio", flags)!.GetValue(form)!;
+            var precioBase = (NumericUpDown)typeof(FrmServiciosPorTipoVehiculo).GetField("precioBaseComision", flags)!.GetValue(form)!;
+            var tipo = (ComboBox)typeof(FrmServiciosPorTipoVehiculo).GetField("tipoVehiculo", flags)!.GetValue(form)!;
+            nombre.Text = "Cera";
+            activo.Checked = false;
+            aplicaTipo.Checked = true;
+            precio.Value = 45000;
+            precioBase.Value = 25000;
+
+            var saveResponse = Reply(listener, 201,
+                "{\"IdServicio\":8,\"Nombre\":\"Cera\",\"IsDelete\":true,\"Precios\":[]}");
+            var save = (Task)typeof(FrmServiciosPorTipoVehiculo)
+                .GetMethod("GuardarAsync", flags)!.Invoke(form, null)!;
+            var savedRequest = PumpResult(saveResponse);
+
+            var refreshedTypesResponse = Reply(listener, 200,
+                "[{\"IdTipoVehiculo\":1,\"Nombre\":\"Automóvil\",\"IsDelete\":false}]");
+            PumpResult(refreshedTypesResponse);
+            var refreshedCatalogResponse = Reply(listener, 200,
+                "{\"Servicios\":[{\"IdServicio\":7,\"Nombre\":\"Lavado\",\"IsDelete\":false," +
+                "\"Precios\":[{\"IdTipoVehiculo\":1,\"Precio\":30000,\"PrecioBaseComision\":20000}]}," +
+                "{\"IdServicio\":8,\"Nombre\":\"Cera\",\"IsDelete\":true,\"Precios\":[]}]," +
+                "\"TiposVehiculo\":[{\"IdTipoVehiculo\":1,\"Nombre\":\"Automóvil\",\"IsDelete\":false}]}");
+            Pump(save);
+            var refreshedRequest = PumpResult(refreshedCatalogResponse);
+
+            var servicios = (ListBox)typeof(FrmServiciosPorTipoVehiculo).GetField("servicios", flags)!.GetValue(form)!;
+            var servicioSeleccionado = typeof(FrmServiciosPorTipoVehiculo)
+                .GetField("servicioSeleccionado", flags)!.GetValue(form);
+            Verify(savedRequest.Path == "/api/Servicios/Administracion" &&
+                JObject.Parse(savedRequest.Body).Value<string>("Nombre") == "Cera",
+                "service form sends the saved value");
+            Verify(refreshedRequest.Path == "/api/Servicios/Administracion" &&
+                refreshedRequest.Method == "GET", "service form reloads the catalog after saving");
+            Verify(nombre.Text == "" && activo.Checked && !aplicaTipo.Checked &&
+                precio.Value == 0 && precioBase.Value == 0 && tipo.SelectedValue?.ToString() == "1" &&
+                servicios.SelectedItem == null && servicioSeleccionado == null && servicios.Items.Count == 2,
+                "service form clears editor and selection while retaining its vehicle type filter");
+        }
+    }
+
+    private static void VerifyFormaPagoSaveRefresh(HttpListener listener)
+    {
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+    using (var form = new FrmAdministracionFormasPago())
+    {
+        var loadResponse = Reply(listener, 200,
+            "[{\"IdFormaPago\":1,\"Nombre\":\"Efectivo\"}]");
+        var load = (Task)typeof(FrmAdministracionFormasPago)
+            .GetMethod("CargarAsync", flags)!.Invoke(form, null)!;
+        Pump(load);
+        Verify(PumpResult(loadResponse).Path == "/api/FormaPago/Administracion",
+            "payment form loads its administrative catalog");
+
+        var category = (ComboBox)typeof(FrmAdministracionFormasPago)
+            .GetField("categoria", flags)!.GetValue(form)!;
+        category.SelectedItem = "Datafono";
+        var createResponse = Reply(listener, 201,
+            "{\"IdFormaPago\":2,\"Nombre\":\"Datafono\"}");
+        var save = (Task)typeof(FrmAdministracionFormasPago)
+            .GetMethod("GuardarAsync", flags)!.Invoke(form, null)!;
+        var savedRequest = PumpResult(createResponse);
+        var refreshResponse = Reply(listener, 200,
+            "[{\"IdFormaPago\":1,\"Nombre\":\"Efectivo\"}," +
+            "{\"IdFormaPago\":2,\"Nombre\":\"Datafono\"}]");
+        Pump(save);
+        var refreshedRequest = PumpResult(refreshResponse);
+
+        var list = (DataGridView)typeof(FrmAdministracionFormasPago)
+            .GetField("lista", flags)!.GetValue(form)!;
+        Verify(savedRequest.Path == "/api/FormaPago/Administracion" &&
+            savedRequest.Method == "POST" &&
+            JObject.Parse(savedRequest.Body).Value<string>("Nombre") == "Datafono",
+            "payment form sends the selected standard category");
+        Verify(refreshedRequest.Path == "/api/FormaPago/Administracion" &&
+            refreshedRequest.Method == "GET", "payment form reloads the catalog after saving");
+        Verify(list.Rows.Count == 2 && category.SelectedIndex == -1 &&
+            !category.Items.Contains("Datafono"),
+            "payment form refreshes the catalog and clears its editor after saving");
+        Verify(savedRequest.Authorization.StartsWith("Bearer ") &&
+            refreshedRequest.Authorization.StartsWith("Bearer "),
+            "payment administration requests use the administrator session");
+    }
+    }
+
+    private static void VerifyOperarioSaveResetsEditor(HttpListener listener)
+    {
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+    using (var form = new FrmAdministracionOperarios())
+    {
+        var loadResponse = Reply(listener, 200,
+            "{\"Operarios\":[{\"IdOperario\":1,\"Nombres\":\"ANA\",\"Apellidos\":\"LOPEZ\"," +
+            "\"Email\":null,\"Celular\":null,\"IsDelete\":false,\"Comisiones\":[]}]}");
+        var load = (Task)typeof(FrmAdministracionOperarios)
+            .GetMethod("CargarAsync", flags)!.Invoke(form, new object?[] { null, true, true })!;
+        Pump(load);
+        Verify(PumpResult(loadResponse).Path == "/api/Operarios/Administracion",
+            "operator form loads its administrative catalog");
+
+        typeof(FrmAdministracionOperarios).GetMethod("CrearNuevo", flags)!.Invoke(form, null);
+        var nombres = (TextBox)typeof(FrmAdministracionOperarios)
+            .GetField("nombres", flags)!.GetValue(form)!;
+        var apellidos = (TextBox)typeof(FrmAdministracionOperarios)
+            .GetField("apellidos", flags)!.GetValue(form)!;
+        var email = (TextBox)typeof(FrmAdministracionOperarios)
+            .GetField("email", flags)!.GetValue(form)!;
+        var celular = (TextBox)typeof(FrmAdministracionOperarios)
+            .GetField("celular", flags)!.GetValue(form)!;
+        var commissions = (DataGridView)typeof(FrmAdministracionOperarios)
+            .GetField("tablaComisiones", flags)!.GetValue(form)!;
+        nombres.Text = "NUEVO";
+        apellidos.Text = "OPERARIO";
+        email.Text = "nuevo@example.test";
+        celular.Text = "3001234567";
+        foreach (DataGridViewRow row in commissions.Rows)
+            row.Cells["Porcentaje"].Value = "10";
+
+        var saveResponse = Reply(listener, 200,
+            "{\"IdOperario\":2,\"Nombres\":\"NUEVO\",\"Apellidos\":\"OPERARIO\"," +
+            "\"Email\":\"nuevo@example.test\",\"Celular\":\"3001234567\",\"IsDelete\":false," +
+            "\"Comisiones\":[]}");
+        var save = (Task)typeof(FrmAdministracionOperarios)
+            .GetMethod("GuardarAsync", flags)!.Invoke(form, null)!;
+        var savedRequest = PumpResult(saveResponse);
+        var refreshResponse = Reply(listener, 200,
+            "{\"Operarios\":[{\"IdOperario\":1,\"Nombres\":\"ANA\",\"Apellidos\":\"LOPEZ\"," +
+            "\"Email\":null,\"Celular\":null,\"IsDelete\":false,\"Comisiones\":[]}," +
+            "{\"IdOperario\":2,\"Nombres\":\"NUEVO\",\"Apellidos\":\"OPERARIO\"," +
+            "\"Email\":\"nuevo@example.test\",\"Celular\":\"3001234567\",\"IsDelete\":false," +
+            "\"Comisiones\":[]}] }");
+        Pump(save);
+        var refreshedRequest = PumpResult(refreshResponse);
+
+        var selectedOperatorId = typeof(FrmAdministracionOperarios)
+            .GetField("selectedOperatorId", flags)!.GetValue(form);
+        var operatorList = (ListBox)typeof(FrmAdministracionOperarios)
+            .GetField("listaOperarios", flags)!.GetValue(form)!;
+        var active = (CheckBox)typeof(FrmAdministracionOperarios)
+            .GetField("activo", flags)!.GetValue(form)!;
+        var commissionsRequest = JObject.Parse(savedRequest.Body).Value<JArray>("Comisiones");
+        Verify(savedRequest.Path == "/api/Operarios/Administracion" &&
+            savedRequest.Method == "POST" && commissionsRequest?.Count == 7,
+            "operator creation saves all seven commission entries");
+        Verify(refreshedRequest.Path == "/api/Operarios/Administracion" &&
+            refreshedRequest.Method == "GET", "operator catalog refreshes after saving");
+        Verify(nombres.Text == "" && apellidos.Text == "" && email.Text == "" && celular.Text == "" &&
+            active.Checked && commissions.Rows.Count == 0 && selectedOperatorId == null &&
+            operatorList.SelectedIndex == -1 && operatorList.Items.Count == 2,
+            "successful operator creation refreshes the list and clears every editor field");
+    }
     }
 
     private static void VerifySaveClick(HttpListener listener)
@@ -385,6 +617,7 @@ internal static class Program
         var request = new Request
         {
             Path = context.Request.Url!.AbsolutePath,
+            Method = context.Request.HttpMethod,
             Body = requestBody,
             Authorization = context.Request.Headers["Authorization"] ?? ""
         };
@@ -430,6 +663,7 @@ internal static class Program
     private sealed class Request
     {
         public string Path = "";
+        public string Method = "";
         public string Body = "";
         public string Authorization = "";
     }

@@ -65,7 +65,7 @@ namespace CarWash.Presentacion.Administracion
             };
             guardar.Click += async (_, __) => await GuardarAsync();
             cerrar.Click += (_, __) => Close();
-            Shown += async (_, __) => await CargarAsync(null);
+            Shown += async (_, __) => { await CargarAsync(null); };
             FormClosing += (_, args) =>
             {
                 if ((dirty || newOperator) && !ConfirmarDescartar())
@@ -271,20 +271,23 @@ namespace CarWash.Presentacion.Administracion
             });
         }
 
-        private async Task CargarAsync(int? idSeleccionado)
+        private async Task<bool> CargarAsync(
+            int? idSeleccionado,
+            bool seleccionarPrimerOperario = true,
+            bool mostrarError = true)
         {
             if (!clsConnection.EsAdministrador)
             {
                 estado.Text = "Solo administradores pueden administrar operarios.";
                 EstablecerOcupado(false);
-                return;
+                return false;
             }
 
             EstablecerOcupado(true);
             try
             {
                 var catalogo = await controller.ObtenerAsync(lifetime.Token);
-                if (IsDisposed) return;
+                if (IsDisposed) return false;
                 setting = true;
                 listaOperarios.DataSource = null;
                 listaOperarios.DataSource = catalogo.Operarios ?? new List<OperarioAdministracionDTO>();
@@ -297,15 +300,18 @@ namespace CarWash.Presentacion.Administracion
                     listaOperarios.SelectedItem = operario;
                     MostrarOperario(operario);
                 }
-                else if (listaOperarios.Items.Count > 0)
+                else if (seleccionarPrimerOperario && listaOperarios.Items.Count > 0)
                 {
                     listaOperarios.SelectedIndex = 0;
                     MostrarOperario((OperarioAdministracionDTO)listaOperarios.SelectedItem);
                 }
                 else
                 {
+                    setting = true;
+                    listaOperarios.ClearSelected();
                     selectedOperatorId = null;
                     LimpiarEditor(false);
+                    setting = false;
                 }
                 if (listaOperarios.Items.Count == 0)
                     estado.Text = "No hay operarios registrados.";
@@ -314,6 +320,7 @@ namespace CarWash.Presentacion.Administracion
                     estado.Text = "Complete los porcentajes de los días faltantes.";
                 else
                     estado.Text = "Seleccione un operario o cree uno nuevo.";
+                return true;
             }
             catch (Exception error)
             {
@@ -322,8 +329,10 @@ namespace CarWash.Presentacion.Administracion
                 {
                     loaded = false;
                     estado.Text = MostrarError(error);
-                    MessageBox.Show(this, estado.Text, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    if (mostrarError)
+                        MessageBox.Show(this, estado.Text, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
+                return false;
             }
             finally
             {
@@ -437,12 +446,31 @@ namespace CarWash.Presentacion.Administracion
             EstablecerOcupado(true);
             try
             {
+                var creating = newOperator;
                 var request = CrearSolicitud();
                 var saved = await controller.GuardarAsync(selectedOperatorId, request, lifetime.Token);
                 dirty = false;
                 newOperator = false;
-                await CargarAsync(saved.IdOperario);
-                estado.Text = "Operario y comisiones guardados.";
+                if (creating)
+                {
+                    var refreshSucceeded = await CargarAsync(null, false, false);
+                    var refreshError = estado.Text;
+                    setting = true;
+                    listaOperarios.ClearSelected();
+                    selectedOperatorId = null;
+                    LimpiarEditor(false);
+                    setting = false;
+                    estado.Text = refreshSucceeded
+                        ? "Operario y comisiones guardados. El formulario está listo para otro registro."
+                        : "Operario y comisiones guardados, pero no se pudo actualizar la lista. " + refreshError;
+                    if (!refreshSucceeded)
+                        MessageBox.Show(this, estado.Text, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+                else
+                {
+                    await CargarAsync(saved.IdOperario);
+                    estado.Text = "Operario y comisiones guardados.";
+                }
             }
             catch (Exception error)
             {

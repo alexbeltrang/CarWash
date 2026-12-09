@@ -145,9 +145,14 @@ try {
     function Test-Uninstall {
         $cleanupRoot = Join-Path $folder 'cleanup'
         $null = New-Item $cleanupRoot -ItemType Directory
-        $fixture = @{ Task = $null; BackupTask = $null; RemovedBackupTask = $false; Processes = @(); Stopped = @(); RemovedTask = $false; RemovedFirewall = $false }
+        $fixture = @{ Task = $null; BackupTask = $null; RemovedBackupTask = $false; Processes = @(); Stopped = @(); StoppedTasks = @(); RemovedTask = $false; RemovedFirewall = $false }
         function Get-ScheduledTask { param($TaskName) if ($TaskName -eq 'CarWashBackup') { $fixture.BackupTask } else { $fixture.Task } }
-        function Stop-ScheduledTask { }
+        function Stop-ScheduledTask {
+            param($TaskName)
+            $taskToStop = if ($TaskName -eq 'CarWashBackup') { $fixture.BackupTask } else { $fixture.Task }
+            if ($taskToStop.State -ne 'Running') { throw 'No se deben detener tareas inactivas.' }
+            $fixture.StoppedTasks += $TaskName
+        }
         function Unregister-ScheduledTask {
             param($TaskName, $Confirm)
             if ($TaskName -eq 'CarWashBackup') { $fixture.RemovedBackupTask = $true } else { $fixture.RemovedTask = $true }
@@ -173,7 +178,7 @@ try {
             $retainedBackups = Join-Path $cleanupRoot 'retained-backups'
             $null = New-Item $retainedBackups -ItemType Directory
             [IO.File]::WriteAllText((Join-Path $retainedBackups 'copy.db'), 'keep')
-            foreach ($case in @('complete', 'desktop', 'foreign-task', 'foreign-backup', 'junction')) {
+            foreach ($case in @('complete', 'ready-task', 'missing-metadata-database', 'desktop', 'foreign-task', 'foreign-backup', 'junction')) {
                 $install = Join-Path $cleanupRoot $case
                 $shared = Join-Path $cleanupRoot ('shared-' + $case)
                 $local = Join-Path $cleanupRoot 'profile\AppData\Local\CarWash'
@@ -193,19 +198,29 @@ try {
                 $emptyParent = Join-Path $cleanupRoot ('empty-' + $case)
                 $emptyChild = Join-Path $emptyParent 'child'
                 $null = New-Item $emptyChild -ItemType Directory -Force
-                @{ InstallDir = $install; Desktop = $true; Api = ($case -ne 'desktop'); DatabasePath = $databasePath; CreatedDirectories = @($emptyParent, $emptyChild, $shared) } |
+                $metadataDatabasePath = if ($case -eq 'missing-metadata-database') { '' } else { $databasePath }
+                @{ InstallDir = $install; Desktop = $true; Api = ($case -ne 'desktop'); DatabasePath = $metadataDatabasePath; CreatedDirectories = @($emptyParent, $emptyChild, $shared) } |
                     ConvertTo-Json | Set-Content "$install\installation.json" -Encoding UTF8
+                if ($case -eq 'missing-metadata-database') {
+                    $invalidConnectionString = 'Data Source="' + (Join-Path $install 'Api') + '\' + '"'
+                    @{ ConnectionStrings = @{ DefaultConnection = $invalidConnectionString } } |
+                        ConvertTo-Json | Set-Content "$install\Api\appsettings.json" -Encoding UTF8
+                    @{ InstallDir = $install; DatabasePath = $databasePath; BackupDirectory = $retainedBackups; ConfigFiles = @() } |
+                        ConvertTo-Json | Set-Content "$install\backup-settings.json" -Encoding UTF8
+                }
                 $fixture.Task = $null; $fixture.BackupTask = $null; $fixture.RemovedBackupTask = $false
+                $fixture.StoppedTasks = @()
                 $fixture.Stopped = @(); $fixture.RemovedTask = $false; $fixture.RemovedFirewall = $false
                 $fixture.Processes = @([pscustomobject]@{ ProcessId = 111; Name = 'CarWash.exe'; ExecutablePath = "$install\Desktop\CarWash.exe"; CommandLine = '' },
                     [pscustomobject]@{ ProcessId = 333; Name = 'CarWash.exe'; ExecutablePath = "$shared\CarWash.exe"; CommandLine = '' })
                 if ($case -ne 'desktop') {
                     $owner = $install
                     if ($case -eq 'foreign-task') { $owner = $shared }
-                    $fixture.Task = [pscustomobject]@{ Actions = @([pscustomobject]@{ Arguments = '-File "' + $owner + '\Api\run-api.ps1" -InstallDir "' + $owner + '\Api"' }) }
+                    $taskState = if ($case -eq 'ready-task') { 'Ready' } else { 'Running' }
+                    $fixture.Task = [pscustomobject]@{ State = $taskState; Actions = @([pscustomobject]@{ Arguments = '-File "' + $owner + '\Api\run-api.ps1" -InstallDir "' + $owner + '\Api"' }) }
                     $backupOwner = $install
                     if ($case -eq 'foreign-backup') { $backupOwner = $shared }
-                    $fixture.BackupTask = [pscustomobject]@{ Actions = @([pscustomobject]@{
+                    $fixture.BackupTask = [pscustomobject]@{ State = $taskState; Actions = @([pscustomobject]@{
                         Execute = "$backupOwner\Api\CarWashSeeder.exe"; Arguments = '--backup "' + $backupOwner + '\backup-settings.json"'
                     }) }
                     $fixture.Processes += [pscustomobject]@{ ProcessId = 222; Name = 'Carwash.API.exe'; ExecutablePath = "$install\Api\Carwash.API.exe"; CommandLine = '' }
@@ -216,22 +231,38 @@ try {
                 try { & "$PSScriptRoot\uninstall.ps1" -InstallDir $install | Out-Null }
                 catch { $failed = $true }
                 if ($case -in @('foreign-task', 'foreign-backup', 'junction')) {
+                    $expectedLogError = switch ($case) {
+                        'foreign-task' { 'Otra instalacion usa CarWashApi' }
+                        'foreign-backup' { 'Otra instalacion usa CarWashBackup' }
+                        'junction' { 'No se borran rutas que contienen enlaces o uniones' }
+                    }
                     if (-not $failed -or -not (Test-Path $databasePath) -or $fixture.Stopped.Count -ne 0 -or
-                        $fixture.RemovedTask -or $fixture.RemovedBackupTask -or $fixture.RemovedFirewall -or -not (Test-Path "$install\Desktop\fixture.txt")) {
+                        $fixture.StoppedTasks.Count -ne 0 -or $fixture.RemovedTask -or $fixture.RemovedBackupTask -or
+                        $fixture.RemovedFirewall -or -not (Test-Path "$install\Desktop\fixture.txt") -or
+                        -not (Test-Path "$install\uninstall.log") -or
+                        (Get-Content "$install\uninstall.log" -Raw) -notlike "*$expectedLogError*") {
                         throw 'Limpieza debe rechazar otra tarea/enlaces sin efectos laterales.'
                     }
                 } else {
                     if ($failed -or (Test-Path "$install\Desktop") -or (Test-Path "$install\Api") -or
                         (Test-Path "$install\Templates") -or (Test-Path "$install\installation.json") -or
                         (Test-Path $local) -or (Test-Path $roaming) -or (Test-Path $emptyParent) -or $fixture.Stopped -notcontains 111 -or
-                        $fixture.Stopped -contains 333 -or -not (Test-Path "$install\unins000.exe")) {
+                        $fixture.Stopped -contains 333 -or -not (Test-Path "$install\unins000.exe") -or
+                        (Test-Path "$install\uninstall.log")) {
                         throw 'Limpieza de carpetas/procesos propios incorrecta.'
                     }
-                    if ($case -eq 'complete') {
+                    if ($case -in @('complete', 'ready-task', 'missing-metadata-database')) {
                         if ((Test-Path $databasePath) -or (Test-Path ($databasePath + '-wal')) -or
                             (Test-Path ($databasePath + '-shm')) -or (Test-Path ($databasePath + '-journal')) -or
                             (Test-Path $common) -or -not $fixture.RemovedTask -or -not $fixture.RemovedBackupTask -or -not $fixture.RemovedFirewall -or
                             $fixture.Stopped -notcontains 222) { throw 'Limpieza API incompleta.' }
+                        if ($case -in @('complete', 'missing-metadata-database') -and
+                            ($fixture.StoppedTasks -notcontains 'CarWashApi' -or $fixture.StoppedTasks -notcontains 'CarWashBackup')) {
+                            throw 'Las tareas en ejecucion deben detenerse antes de eliminarlas.'
+                        }
+                        if ($case -eq 'ready-task' -and $fixture.StoppedTasks.Count -ne 0) {
+                            throw 'Las tareas inactivas deben eliminarse sin intentar detenerlas.'
+                        }
                     } elseif (-not (Test-Path $databasePath) -or -not (Test-Path $common) -or
                         $fixture.RemovedTask -or $fixture.RemovedFirewall) { throw 'Escritorio solo no debe tocar API externa.' }
                 }
@@ -240,7 +271,7 @@ try {
                 if ($case -eq 'junction') { (Get-Item -LiteralPath $junction -Force).Delete() }
             }
         } finally { $env:ProgramData = $originalProgramData }
-        Write-Output 'PASS: limpieza completa/escritorio; base y auxiliares eliminados, archivos ajenos conservados, tarea externa y enlaces rechazados.'
+        Write-Output 'PASS: limpieza API/escritorio con tareas Running y Ready; errores registrados, bases y archivos ajenos protegidos.'
     }
     Test-Uninstall
     if ($VerifyPayload) {

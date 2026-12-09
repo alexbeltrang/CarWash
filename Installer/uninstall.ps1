@@ -41,6 +41,9 @@ if (-not (Split-Path $InstallDir -Parent) -or
     throw 'La ruta no es una carpeta dedicada de instalacion.'
 }
 Assert-NoLink $InstallDir
+$logPath = Join-Path $InstallDir 'uninstall.log'
+Start-Transcript -Path $logPath -Force | Out-Null
+try {
 $metadataPath = Join-Path $InstallDir 'installation.json'
 $hasDesktop = Test-Path (Join-Path $InstallDir 'Desktop\CarWash.exe')
 $hasApi = Test-Path (Join-Path $InstallDir 'Api\Carwash.API.exe')
@@ -70,6 +73,14 @@ if ($hasApi) {
     if ($task -and @($task.Actions | Where-Object {
         $_.Arguments -match ('-File\s+"' + [regex]::Escape((Join-Path $apiDir 'run-api.ps1')) + '"(?:\s|$)')
     }).Count -eq 0) { throw 'Otra instalacion usa CarWashApi; no se borraran sus datos ni su tarea.' }
+    if (-not $database -and (Test-Path -LiteralPath (Join-Path $InstallDir 'backup-settings.json'))) {
+        $backupSettings = Get-Content (Join-Path $InstallDir 'backup-settings.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ([string]::IsNullOrWhiteSpace([string]$backupSettings.InstallDir) -or
+            [IO.Path]::GetFullPath([string]$backupSettings.InstallDir).TrimEnd('\') -ne $InstallDir) {
+            throw 'La configuracion de respaldo pertenece a otra instalacion.'
+        }
+        $database = [string]$backupSettings.DatabasePath
+    }
     if (-not $database -and (Test-Path (Join-Path $apiDir 'appsettings.json'))) {
         $apiConfig = Get-Content (Join-Path $apiDir 'appsettings.json') -Raw -Encoding UTF8 | ConvertFrom-Json
         Add-Type -AssemblyName System.Data
@@ -106,8 +117,8 @@ $processes = @(Get-CimInstance Win32_Process)
 if ($hasApi -and @($processes | Where-Object {
     $_.Name -eq 'Carwash.API.exe' -and $_.ExecutablePath -ne $apiExe
 }).Count -gt 0) { throw 'Hay otra API CarWash activa; revise datos compartidos antes de desinstalar.' }
-if ($backupTask) { Stop-ScheduledTask -TaskName 'CarWashBackup' }
-if ($task) { Stop-ScheduledTask -TaskName 'CarWashApi' }
+if ($backupTask -and $backupTask.State -eq 'Running') { Stop-ScheduledTask -TaskName 'CarWashBackup' }
+if ($task -and $task.State -eq 'Running') { Stop-ScheduledTask -TaskName 'CarWashApi' }
 foreach ($process in ($processes | Sort-Object @{ Expression = { if ($_.Name -match '^(powershell|pwsh)\.exe$') { 0 } else { 1 } } })) {
     if ($process.ExecutablePath -eq (Join-Path $InstallDir 'Desktop\CarWash.exe') -or
         ($hasApi -and ($process.ExecutablePath -eq $apiExe -or
@@ -139,3 +150,11 @@ foreach ($directory in ($createdDirectories | Where-Object { $_ } | Sort-Object 
     }
 }
 Write-Output 'Limpieza de datos CarWash completada.'
+} catch {
+    $errorDetails = "Error de limpieza: $($_.Exception.ToString())`r`n$($_.ScriptStackTrace)"
+    Stop-Transcript | Out-Null
+    Add-Content -LiteralPath $logPath -Value $errorDetails -Encoding UTF8
+    throw
+}
+Stop-Transcript | Out-Null
+Remove-Item -LiteralPath $logPath -Force

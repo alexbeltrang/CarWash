@@ -418,6 +418,13 @@ namespace CarWash.Presentacion.Administracion
         private void CrearNuevo()
         {
             if (!ConfirmarDescartar()) return;
+            LimpiarEditor();
+            estado.Text = "Ingrese el nombre del servicio y configure su tarifa para el tipo seleccionado.";
+            nombre.Focus();
+        }
+
+        private void LimpiarEditor()
+        {
             actualizando = true;
             try
             {
@@ -429,11 +436,9 @@ namespace CarWash.Presentacion.Administracion
                 precio.Value = 0;
                 precioBaseComision.Value = 0;
                 cambiosPendientes = false;
-                estado.Text = "Ingrese el nombre del servicio y configure su tarifa para el tipo seleccionado.";
                 ActualizarEstadoTarifa();
             }
             finally { actualizando = false; }
-            nombre.Focus();
         }
 
         private async Task GuardarAsync()
@@ -477,9 +482,10 @@ namespace CarWash.Presentacion.Administracion
 
             EstablecerOcupado(true);
             estado.Text = "Guardando servicio...";
+            var tipoIdGuardado = tipoSeleccionado.Value;
             try
             {
-                var guardado = await controller.GuardarAdministracionAsync(
+                await controller.GuardarAdministracionAsync(
                     servicioSeleccionado,
                     new GuardarServicioAdministracionDTO
                     {
@@ -489,10 +495,14 @@ namespace CarWash.Presentacion.Administracion
                     },
                     lifetime.Token);
 
-                catalogo.Servicios.RemoveAll(servicio => servicio.IdServicio == guardado.IdServicio);
-                catalogo.Servicios.Add(guardado);
-                ActualizarListado(guardado.IdServicio);
-                estado.Text = "Servicio guardado.";
+                await CargarAsync(null, tipoIdGuardado);
+                if (!IsDisposed)
+                {
+                    LimpiarEditor();
+                    estado.Text = catalogo == null
+                        ? "Servicio guardado, pero no se pudo actualizar la lista. Pulse Actualizar lista para reintentar."
+                        : "Servicio guardado.";
+                }
             }
             catch (OperationCanceledException) { }
             catch (Exception error) { estado.Text = error.Message; }

@@ -16,13 +16,6 @@ namespace CarWash.DTOs
         public List<PrecioServicioVehiculoAdministracionDTO> Precios { get; set; } = new List<PrecioServicioVehiculoAdministracionDTO>();
     }
 
-    public sealed class TipoVehiculoAdministracionDTO
-    {
-        public int IdTipoVehiculo { get; set; }
-        public string Nombre { get; set; } = string.Empty;
-        public bool IsDelete { get; set; }
-    }
-
     public sealed class PrecioServicioVehiculoAdministracionDTO
     {
         public int IdTipoVehiculo { get; set; }

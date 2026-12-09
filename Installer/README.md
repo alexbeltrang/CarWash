@@ -133,6 +133,12 @@ activa de otra instalacion para no borrar datos ajenos. El cliente solo no
 elimina el servidor externo. .NET/Visual C++ compartidos no se desinstalan.
 Los accesos directos, registro de desinstalacion y carpeta final los retira
 Inno Setup. Esto no borra el historial/auditoria propios de Windows.
+Las tareas propias solo se detienen si estan ejecutandose; una tarea inactiva
+se retira sin abortar la limpieza. Si falla la desinstalacion, revise
+`uninstall.log` dentro de la carpeta de instalacion antes de reintentar.
+Si `installation.json` no contiene la ruta de base, el limpiador la obtiene de
+`backup-settings.json` solo cuando pertenece a la misma instalacion; una ruta
+ausente o no valida aborta sin borrar datos.
 Cambiar componentes no sustituye una desinstalacion previa.
 
 Correo, WhatsApp y servidor de impresion salen deshabilitados/sin credenciales;

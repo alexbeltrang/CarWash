@@ -36,6 +36,18 @@ namespace CarWash.Presentacion.Principal
             using (var form = new FrmServiciosPorTipoVehiculo()) form.ShowDialog(this);
         }
 
+        private void AdministracionTiposVehiculoMenu_Click(object sender, EventArgs e)
+        {
+            if (!CarWash.Utilidades.clsConnection.EsAdministrador) return;
+            using (var form = new FrmAdministracionTiposVehiculo()) form.ShowDialog(this);
+        }
+
+        private void AdministracionFormasPagoMenu_Click(object sender, EventArgs e)
+        {
+            if (!CarWash.Utilidades.clsConnection.EsAdministrador) return;
+            using (var form = new FrmAdministracionFormasPago()) form.ShowDialog(this);
+        }
+
         private void AdministracionOperariosMenu_Click(object sender, EventArgs e)
         {
             if (!CarWash.Utilidades.clsConnection.EsAdministrador) return;
@@ -94,6 +106,10 @@ namespace CarWash.Presentacion.Principal
             empresaMenu.Visible = empresaMenu.Enabled;
             facturacionMenu.Visible = facturacionMenu.Enabled = CarWash.Utilidades.clsConnection.EsAdministrador;
             serviciosPorVehiculoMenu.Visible = serviciosPorVehiculoMenu.Enabled =
+                CarWash.Utilidades.clsConnection.EsAdministrador;
+            administracionTiposVehiculoMenu.Visible = administracionTiposVehiculoMenu.Enabled =
+                CarWash.Utilidades.clsConnection.EsAdministrador;
+            administracionFormasPagoMenu.Visible = administracionFormasPagoMenu.Enabled =
                 CarWash.Utilidades.clsConnection.EsAdministrador;
             administracionOperariosMenu.Visible = administracionOperariosMenu.Enabled =
                 CarWash.Utilidades.clsConnection.EsAdministrador;
