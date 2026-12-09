@@ -147,7 +147,7 @@ namespace CarWash.Presentacion.Administracion
             // 
             // panelHeader
             // 
-            this.panelHeader.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(15)))), ((int)(((byte)(76)))), ((int)(((byte)(129)))));
+            this.panelHeader.BackColor = System.Drawing.Color.White;
             this.panelHeader.Controls.Add(this.lblTitulo);
             this.panelHeader.Dock = System.Windows.Forms.DockStyle.Fill;
             this.panelHeader.Location = new System.Drawing.Point(0, 0);
@@ -161,7 +161,7 @@ namespace CarWash.Presentacion.Administracion
             this.lblTitulo.AutoEllipsis = true;
             this.lblTitulo.Dock = System.Windows.Forms.DockStyle.Fill;
             this.lblTitulo.Font = new System.Drawing.Font("Segoe UI", 13F, System.Drawing.FontStyle.Bold);
-            this.lblTitulo.ForeColor = System.Drawing.Color.White;
+            this.lblTitulo.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(35)))), ((int)(((byte)(49)))), ((int)(((byte)(63)))));
             this.lblTitulo.Location = new System.Drawing.Point(0, 0);
             this.lblTitulo.Name = "lblTitulo";
             this.lblTitulo.Padding = new System.Windows.Forms.Padding(20, 0, 20, 0);
@@ -178,7 +178,7 @@ namespace CarWash.Presentacion.Administracion
             this.panel2.Margin = new System.Windows.Forms.Padding(0);
             this.panel2.Name = "panel2";
             this.panel2.Padding = new System.Windows.Forms.Padding(20, 16, 20, 12);
-            this.panel2.Size = new System.Drawing.Size(704, 473);
+            this.panel2.Size = new System.Drawing.Size(704, 472);
             this.panel2.TabIndex = 1;
             // 
             // panel3
@@ -189,7 +189,7 @@ namespace CarWash.Presentacion.Administracion
             this.panel3.Dock = System.Windows.Forms.DockStyle.Fill;
             this.panel3.Location = new System.Drawing.Point(20, 16);
             this.panel3.Name = "panel3";
-            this.panel3.Size = new System.Drawing.Size(664, 445);
+            this.panel3.Size = new System.Drawing.Size(664, 444);
             this.panel3.TabIndex = 0;
             // 
             // panel4
@@ -200,7 +200,7 @@ namespace CarWash.Presentacion.Administracion
             this.panel4.Dock = System.Windows.Forms.DockStyle.Fill;
             this.panel4.Location = new System.Drawing.Point(0, 0);
             this.panel4.Name = "panel4";
-            this.panel4.Size = new System.Drawing.Size(664, 375);
+            this.panel4.Size = new System.Drawing.Size(664, 373);
             this.panel4.TabIndex = 0;
             // 
             // fields
@@ -245,7 +245,7 @@ namespace CarWash.Presentacion.Administracion
             this.fields.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.fields.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.fields.RowStyles.Add(new System.Windows.Forms.RowStyle());
-            this.fields.Size = new System.Drawing.Size(647, 422);
+            this.fields.Size = new System.Drawing.Size(643, 485);
             this.fields.TabIndex = 0;
             // 
             // label5
@@ -255,7 +255,7 @@ namespace CarWash.Presentacion.Administracion
             this.label5.Location = new System.Drawing.Point(16, 26);
             this.label5.Margin = new System.Windows.Forms.Padding(0, 10, 8, 10);
             this.label5.Name = "label5";
-            this.label5.Size = new System.Drawing.Size(90, 19);
+            this.label5.Size = new System.Drawing.Size(107, 23);
             this.label5.TabIndex = 0;
             this.label5.Text = "Habilitacion";
             // 
@@ -266,7 +266,7 @@ namespace CarWash.Presentacion.Administracion
             this.enabled.Location = new System.Drawing.Point(236, 22);
             this.enabled.Margin = new System.Windows.Forms.Padding(0, 6, 0, 6);
             this.enabled.Name = "enabled";
-            this.enabled.Size = new System.Drawing.Size(395, 27);
+            this.enabled.Size = new System.Drawing.Size(391, 31);
             this.enabled.TabIndex = 1;
             this.enabled.Text = "Facturacion en papel habilitada";
             // 
@@ -274,52 +274,54 @@ namespace CarWash.Presentacion.Administracion
             // 
             this.label6.AutoSize = true;
             this.label6.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.label6.Location = new System.Drawing.Point(16, 65);
+            this.label6.Location = new System.Drawing.Point(16, 69);
             this.label6.Margin = new System.Windows.Forms.Padding(0, 10, 8, 10);
             this.label6.Name = "label6";
-            this.label6.Size = new System.Drawing.Size(54, 19);
+            this.label6.Size = new System.Drawing.Size(63, 23);
             this.label6.TabIndex = 2;
             this.label6.Text = "Prefijo";
             // 
             // prefix
             // 
+            this.prefix.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
             this.prefix.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.prefix.Location = new System.Drawing.Point(236, 61);
+            this.prefix.Location = new System.Drawing.Point(236, 65);
             this.prefix.Margin = new System.Windows.Forms.Padding(0, 6, 0, 6);
             this.prefix.MaxLength = 20;
             this.prefix.Name = "prefix";
-            this.prefix.Size = new System.Drawing.Size(395, 25);
+            this.prefix.Size = new System.Drawing.Size(391, 30);
             this.prefix.TabIndex = 3;
             // 
             // label7
             // 
             this.label7.AutoSize = true;
             this.label7.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.label7.Location = new System.Drawing.Point(16, 104);
+            this.label7.Location = new System.Drawing.Point(16, 112);
             this.label7.Margin = new System.Windows.Forms.Padding(0, 10, 8, 10);
             this.label7.Name = "label7";
-            this.label7.Size = new System.Drawing.Size(182, 19);
+            this.label7.Size = new System.Drawing.Size(208, 46);
             this.label7.TabIndex = 4;
             this.label7.Text = "Numero de autorizacion *";
             // 
             // resolution
             // 
+            this.resolution.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
             this.resolution.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.resolution.Location = new System.Drawing.Point(236, 100);
+            this.resolution.Location = new System.Drawing.Point(236, 108);
             this.resolution.Margin = new System.Windows.Forms.Padding(0, 6, 0, 6);
             this.resolution.MaxLength = 80;
             this.resolution.Name = "resolution";
-            this.resolution.Size = new System.Drawing.Size(395, 25);
+            this.resolution.Size = new System.Drawing.Size(391, 30);
             this.resolution.TabIndex = 5;
             // 
             // label8
             // 
             this.label8.AutoSize = true;
             this.label8.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.label8.Location = new System.Drawing.Point(16, 143);
+            this.label8.Location = new System.Drawing.Point(16, 178);
             this.label8.Margin = new System.Windows.Forms.Padding(0, 10, 8, 10);
             this.label8.Name = "label8";
-            this.label8.Size = new System.Drawing.Size(165, 19);
+            this.label8.Size = new System.Drawing.Size(196, 23);
             this.label8.TabIndex = 6;
             this.label8.Text = "Fecha de autorizacion *";
             // 
@@ -329,21 +331,21 @@ namespace CarWash.Presentacion.Administracion
             this.date.CustomFormat = "yyyy-MM-dd";
             this.date.Dock = System.Windows.Forms.DockStyle.Fill;
             this.date.Format = System.Windows.Forms.DateTimePickerFormat.Custom;
-            this.date.Location = new System.Drawing.Point(236, 139);
+            this.date.Location = new System.Drawing.Point(236, 174);
             this.date.Margin = new System.Windows.Forms.Padding(0, 6, 0, 6);
             this.date.Name = "date";
             this.date.ShowCheckBox = true;
-            this.date.Size = new System.Drawing.Size(395, 25);
+            this.date.Size = new System.Drawing.Size(391, 30);
             this.date.TabIndex = 7;
             // 
             // label9
             // 
             this.label9.AutoSize = true;
             this.label9.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.label9.Location = new System.Drawing.Point(16, 182);
+            this.label9.Location = new System.Drawing.Point(16, 221);
             this.label9.Margin = new System.Windows.Forms.Padding(0, 10, 8, 10);
             this.label9.Name = "label9";
-            this.label9.Size = new System.Drawing.Size(114, 19);
+            this.label9.Size = new System.Drawing.Size(137, 23);
             this.label9.TabIndex = 8;
             this.label9.Text = "Vigente desde *";
             // 
@@ -353,21 +355,21 @@ namespace CarWash.Presentacion.Administracion
             this.from.CustomFormat = "yyyy-MM-dd";
             this.from.Dock = System.Windows.Forms.DockStyle.Fill;
             this.from.Format = System.Windows.Forms.DateTimePickerFormat.Custom;
-            this.from.Location = new System.Drawing.Point(236, 178);
+            this.from.Location = new System.Drawing.Point(236, 217);
             this.from.Margin = new System.Windows.Forms.Padding(0, 6, 0, 6);
             this.from.Name = "from";
             this.from.ShowCheckBox = true;
-            this.from.Size = new System.Drawing.Size(395, 25);
+            this.from.Size = new System.Drawing.Size(391, 30);
             this.from.TabIndex = 9;
             // 
             // label10
             // 
             this.label10.AutoSize = true;
             this.label10.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.label10.Location = new System.Drawing.Point(16, 221);
+            this.label10.Location = new System.Drawing.Point(16, 264);
             this.label10.Margin = new System.Windows.Forms.Padding(0, 10, 8, 10);
             this.label10.Name = "label10";
-            this.label10.Size = new System.Drawing.Size(109, 19);
+            this.label10.Size = new System.Drawing.Size(132, 23);
             this.label10.TabIndex = 10;
             this.label10.Text = "Vigente hasta *";
             // 
@@ -377,95 +379,99 @@ namespace CarWash.Presentacion.Administracion
             this.until.CustomFormat = "yyyy-MM-dd";
             this.until.Dock = System.Windows.Forms.DockStyle.Fill;
             this.until.Format = System.Windows.Forms.DateTimePickerFormat.Custom;
-            this.until.Location = new System.Drawing.Point(236, 217);
+            this.until.Location = new System.Drawing.Point(236, 260);
             this.until.Margin = new System.Windows.Forms.Padding(0, 6, 0, 6);
             this.until.Name = "until";
             this.until.ShowCheckBox = true;
-            this.until.Size = new System.Drawing.Size(395, 25);
+            this.until.Size = new System.Drawing.Size(391, 30);
             this.until.TabIndex = 11;
             // 
             // label11
             // 
             this.label11.AutoSize = true;
             this.label11.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.label11.Location = new System.Drawing.Point(16, 260);
+            this.label11.Location = new System.Drawing.Point(16, 307);
             this.label11.Margin = new System.Windows.Forms.Padding(0, 10, 8, 10);
             this.label11.Name = "label11";
-            this.label11.Size = new System.Drawing.Size(117, 19);
+            this.label11.Size = new System.Drawing.Size(140, 23);
             this.label11.TabIndex = 12;
             this.label11.Text = "Numero inicial *";
             // 
             // first
             // 
+            this.first.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
             this.first.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.first.Location = new System.Drawing.Point(236, 256);
+            this.first.Location = new System.Drawing.Point(236, 303);
             this.first.Margin = new System.Windows.Forms.Padding(0, 6, 0, 6);
             this.first.MaxLength = 9;
             this.first.Name = "first";
-            this.first.Size = new System.Drawing.Size(395, 25);
+            this.first.Size = new System.Drawing.Size(391, 30);
             this.first.TabIndex = 13;
             // 
             // label12
             // 
             this.label12.AutoSize = true;
             this.label12.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.label12.Location = new System.Drawing.Point(16, 299);
+            this.label12.Location = new System.Drawing.Point(16, 350);
             this.label12.Margin = new System.Windows.Forms.Padding(0, 10, 8, 10);
             this.label12.Name = "label12";
-            this.label12.Size = new System.Drawing.Size(107, 19);
+            this.label12.Size = new System.Drawing.Size(129, 23);
             this.label12.TabIndex = 14;
             this.label12.Text = "Numero final *";
             // 
             // last
             // 
+            this.last.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
             this.last.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.last.Location = new System.Drawing.Point(236, 295);
+            this.last.Location = new System.Drawing.Point(236, 346);
             this.last.Margin = new System.Windows.Forms.Padding(0, 6, 0, 6);
             this.last.MaxLength = 9;
             this.last.Name = "last";
-            this.last.Size = new System.Drawing.Size(395, 25);
+            this.last.Size = new System.Drawing.Size(391, 30);
             this.last.TabIndex = 15;
             // 
             // label13
             // 
             this.label13.AutoSize = true;
             this.label13.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.label13.Location = new System.Drawing.Point(16, 338);
+            this.label13.Location = new System.Drawing.Point(16, 393);
             this.label13.Margin = new System.Windows.Forms.Padding(0, 10, 8, 10);
             this.label13.Name = "label13";
-            this.label13.Size = new System.Drawing.Size(137, 19);
+            this.label13.Size = new System.Drawing.Size(166, 23);
             this.label13.TabIndex = 16;
             this.label13.Text = "Siguiente numero *";
             // 
             // next
             // 
+            this.next.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
             this.next.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.next.Location = new System.Drawing.Point(236, 334);
+            this.next.Location = new System.Drawing.Point(236, 389);
             this.next.Margin = new System.Windows.Forms.Padding(0, 6, 0, 6);
             this.next.MaxLength = 10;
             this.next.Name = "next";
-            this.next.Size = new System.Drawing.Size(395, 25);
+            this.next.Size = new System.Drawing.Size(391, 30);
             this.next.TabIndex = 17;
             // 
             // label14
             // 
             this.label14.AutoSize = true;
             this.label14.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.label14.Location = new System.Drawing.Point(16, 377);
+            this.label14.Location = new System.Drawing.Point(16, 436);
             this.label14.Margin = new System.Windows.Forms.Padding(0, 10, 8, 10);
             this.label14.Name = "label14";
-            this.label14.Size = new System.Drawing.Size(124, 19);
+            this.label14.Size = new System.Drawing.Size(151, 23);
             this.label14.TabIndex = 18;
             this.label14.Text = "IVA incluido (%) *";
             // 
             // rate
             // 
+            this.rate.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
             this.rate.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.rate.Location = new System.Drawing.Point(236, 373);
+            this.rate.Location = new System.Drawing.Point(236, 432);
             this.rate.Margin = new System.Windows.Forms.Padding(0, 6, 0, 6);
             this.rate.MaxLength = 9;
             this.rate.Name = "rate";
-            this.rate.Size = new System.Drawing.Size(395, 25);
+            this.rate.Size = new System.Drawing.Size(391, 30);
             this.rate.TabIndex = 19;
             // 
             // flowlayoutpanel15
@@ -476,10 +482,10 @@ namespace CarWash.Presentacion.Administracion
             this.flowlayoutpanel15.Controls.Add(this.reload);
             this.flowlayoutpanel15.Controls.Add(this.status);
             this.flowlayoutpanel15.Dock = System.Windows.Forms.DockStyle.Bottom;
-            this.flowlayoutpanel15.Location = new System.Drawing.Point(0, 375);
+            this.flowlayoutpanel15.Location = new System.Drawing.Point(0, 373);
             this.flowlayoutpanel15.Name = "flowlayoutpanel15";
             this.flowlayoutpanel15.Padding = new System.Windows.Forms.Padding(12);
-            this.flowlayoutpanel15.Size = new System.Drawing.Size(664, 70);
+            this.flowlayoutpanel15.Size = new System.Drawing.Size(664, 71);
             this.flowlayoutpanel15.TabIndex = 1;
             // 
             // save
@@ -496,7 +502,7 @@ namespace CarWash.Presentacion.Administracion
             this.save.MinimumSize = new System.Drawing.Size(100, 40);
             this.save.Name = "save";
             this.save.Padding = new System.Windows.Forms.Padding(10, 4, 10, 4);
-            this.save.Size = new System.Drawing.Size(100, 40);
+            this.save.Size = new System.Drawing.Size(105, 41);
             this.save.TabIndex = 0;
             this.save.Text = "Guardar";
             this.save.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
@@ -512,11 +518,11 @@ namespace CarWash.Presentacion.Administracion
             this.reload.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.reload.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
             this.reload.ForeColor = System.Drawing.Color.White;
-            this.reload.Location = new System.Drawing.Point(121, 15);
+            this.reload.Location = new System.Drawing.Point(126, 15);
             this.reload.MinimumSize = new System.Drawing.Size(100, 40);
             this.reload.Name = "reload";
             this.reload.Padding = new System.Windows.Forms.Padding(10, 4, 10, 4);
-            this.reload.Size = new System.Drawing.Size(100, 40);
+            this.reload.Size = new System.Drawing.Size(111, 41);
             this.reload.TabIndex = 1;
             this.reload.Text = "Recargar";
             this.reload.UseVisualStyleBackColor = false;
@@ -525,11 +531,11 @@ namespace CarWash.Presentacion.Administracion
             // 
             this.status.AutoSize = true;
             this.status.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold);
-            this.status.Location = new System.Drawing.Point(232, 20);
+            this.status.Location = new System.Drawing.Point(248, 20);
             this.status.Margin = new System.Windows.Forms.Padding(8);
             this.status.MaximumSize = new System.Drawing.Size(550, 0);
             this.status.Name = "status";
-            this.status.Size = new System.Drawing.Size(0, 19);
+            this.status.Size = new System.Drawing.Size(0, 23);
             this.status.TabIndex = 2;
             // 
             // flowlayoutpanel16
@@ -538,11 +544,11 @@ namespace CarWash.Presentacion.Administracion
             this.flowlayoutpanel16.Controls.Add(this.btnCerrar);
             this.flowlayoutpanel16.Dock = System.Windows.Forms.DockStyle.Fill;
             this.flowlayoutpanel16.FlowDirection = System.Windows.Forms.FlowDirection.RightToLeft;
-            this.flowlayoutpanel16.Location = new System.Drawing.Point(0, 543);
+            this.flowlayoutpanel16.Location = new System.Drawing.Point(0, 542);
             this.flowlayoutpanel16.Margin = new System.Windows.Forms.Padding(0);
             this.flowlayoutpanel16.Name = "flowlayoutpanel16";
             this.flowlayoutpanel16.Padding = new System.Windows.Forms.Padding(16, 0, 16, 12);
-            this.flowlayoutpanel16.Size = new System.Drawing.Size(704, 58);
+            this.flowlayoutpanel16.Size = new System.Drawing.Size(704, 59);
             this.flowlayoutpanel16.TabIndex = 2;
             // 
             // btnCerrar
@@ -560,7 +566,7 @@ namespace CarWash.Presentacion.Administracion
             this.btnCerrar.MinimumSize = new System.Drawing.Size(100, 40);
             this.btnCerrar.Name = "btnCerrar";
             this.btnCerrar.Padding = new System.Windows.Forms.Padding(10, 4, 10, 4);
-            this.btnCerrar.Size = new System.Drawing.Size(100, 40);
+            this.btnCerrar.Size = new System.Drawing.Size(100, 41);
             this.btnCerrar.TabIndex = 0;
             this.btnCerrar.Text = "Cerrar";
             this.btnCerrar.UseVisualStyleBackColor = false;
@@ -568,7 +574,7 @@ namespace CarWash.Presentacion.Administracion
             // FrmFacturacion
             // 
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
-            this.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(240)))), ((int)(((byte)(245)))), ((int)(((byte)(250)))));
+            this.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(245)))), ((int)(((byte)(247)))), ((int)(((byte)(250)))));
             this.CancelButton = this.btnCerrar;
             this.ClientSize = new System.Drawing.Size(704, 601);
             this.Controls.Add(this.tablelayoutpanel1);
