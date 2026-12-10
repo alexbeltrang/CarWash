@@ -5,7 +5,7 @@ $folder = Join-Path ([IO.Path]::GetTempPath()) ('CarWash.SetupTests-' + [guid]::
 $null = New-Item $folder -ItemType Directory
 try {
     $selectionPath = Join-Path $folder 'selection.json'
-    $selection = [ordered]@{ Desktop = $true; Api = $false; NewDatabase = $false; ApiPort = 5197; ApiUrl = 'http://192.168.1.10:5197';
+    $selection = [ordered]@{ Desktop = $true; Api = $false; PrintAgent = $false; NewDatabase = $false; ApiPort = 5197; ApiUrl = 'http://192.168.1.10:5197';
         DatabasePath = (Join-Path $folder 'new.db'); BackupDirectory = ($folder + '-backups'); Usuario = 'fixture-admin'; Clave = 'FixtureOnly42!' }
     function Assert-Selection([bool] $accepted) {
         $selection | ConvertTo-Json | Set-Content $selectionPath -Encoding UTF8
@@ -34,6 +34,21 @@ try {
     $selection.Api = $false; $selection.NewDatabase = $false; Assert-Selection $false
     $selection.Desktop = $true; $selection.ApiUrl = 'https://user:secret@example.invalid'; Assert-Selection $false
     $selection.ApiUrl = 'https://example.invalid'; Assert-Selection $true
+    $selection.PrintAgent = $true
+    $selection.PrintAgentApiUrl = 'https://api.example.invalid/'
+    $selection.PrintAgentPrinter = 'Fixture Printer'
+    $selection.PrintAgentToken = 'fixture-agent-token'
+    Assert-Selection $true
+    $selection.PrintAgentApiUrl = 'http://api.example.invalid/'
+    Assert-Selection $false
+    $selection.PrintAgentApiUrl = 'https://api.example.invalid/'
+    $selection.PrintAgentPrinter = ''
+    Assert-Selection $false
+    $selection.PrintAgentPrinter = 'Fixture Printer'
+    $selection.PrintAgentToken = ''
+    Assert-Selection $false
+    $selection.PrintAgent = $false
+    Write-Output 'PASS: configuracion del PrintAgent, DPAPI CurrentUser y tarea interactiva al iniciar sesion.'
     Write-Output 'PASS: selecciones escritorio/API/base, puertos validos/invalidos y proteccion de base existente.'
     $selection.Api = $true
     $backupDestination = $selection.BackupDirectory

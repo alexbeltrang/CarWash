@@ -50,6 +50,7 @@ Name: "custom"; Description: "Seleccionar componentes"; Flags: iscustom
 [Components]
 Name: "desktop"; Description: "Aplicacion de escritorio"; Types: complete
 Name: "api"; Description: "API local (inicia con Windows)"; Types: complete
+Name: "printagent"; Description: "Agente de impresion (lee la cola remota)"; Types: complete
 Name: "api\newdb"; Description: "Crear base nueva y administrador inicial (no reemplaza una existente)"; Flags: dontinheritcheck
 #endif
 
@@ -64,6 +65,7 @@ Source: "staging\desktop\*.exe"; DestDir: "{app}\Desktop"; Components: desktop; 
 Source: "staging\desktop\*.dll"; DestDir: "{app}\Desktop"; Components: desktop; Flags: ignoreversion
 Source: "staging\desktop\CarWash.exe.config"; DestDir: "{app}\Desktop"; Components: desktop; Flags: onlyifdoesntexist
 Source: "staging\desktop\CarWash.exe.config"; DestDir: "{app}\Templates"; DestName: "desktop.config"; Components: desktop; Flags: ignoreversion
+Source: "staging\printagent\*"; DestDir: "{app}\PrintAgent"; Components: printagent; Excludes: "*.pdb"; Flags: recursesubdirs ignoreversion
 #endif
 Source: "staging\api\*"; DestDir: "{app}\Api"; Components: api; Excludes: "*.pdb,appsettings*.json,*.db,*.db-wal,*.db-shm"; Flags: recursesubdirs ignoreversion
 Source: "staging\api\appsettings.json"; DestDir: "{app}\Api"; Components: api; Flags: onlyifdoesntexist
@@ -83,7 +85,7 @@ Type: dirifempty; Name: "{app}"
 
 [Code]
 var
-  PortPage, DatabasePage, UserPage, UrlPage: TInputQueryWizardPage;
+  PortPage, DatabasePage, UserPage, UrlPage, PrintAgentPage: TInputQueryWizardPage;
   BackupPage: TInputDirWizardPage;
   RestartPending: Boolean;
 
@@ -93,6 +95,15 @@ begin
   Result := False;
 #else
   Result := WizardIsComponentSelected('desktop');
+#endif
+end;
+
+function IsPrintAgentSelected: Boolean;
+begin
+#if ApiOnly == "1"
+  Result := False;
+#else
+  Result := WizardIsComponentSelected('printagent');
 #endif
 end;
 
@@ -110,7 +121,7 @@ end;
 
 procedure WriteSelection;
 var
-  Json, Url, ApiPort: String;
+  Json, Url, ApiPort, PrintAgentUrl: String;
   ResultCode: Integer;
 begin
   if not Exec(ExpandConstant('{sys}\icacls.exe'), '"' + ExpandConstant('{tmp}') +
@@ -119,12 +130,16 @@ begin
   Url := UrlPage.Values[0];
   ApiPort := IntToStr(StrToInt(PortPage.Values[0]));
   if WizardIsComponentSelected('api') then Url := 'http://localhost:' + ApiPort;
+  PrintAgentUrl := PrintAgentPage.Values[0];
   Json := '{"Desktop":' + JsonBoolean(IsDesktopSelected) +
     ',"Api":' + JsonBoolean(WizardIsComponentSelected('api')) +
+    ',"PrintAgent":' + JsonBoolean(IsPrintAgentSelected) +
     ',"NewDatabase":' + JsonBoolean(WizardIsComponentSelected('api\newdb')) +
     ',"ApiPort":' + ApiPort +
     ',"ApiUrl":"' + JsonEscape(Url) + '","DatabasePath":"' + JsonEscape(DatabasePage.Values[0]) +
     '","BackupDirectory":"' + JsonEscape(BackupPage.Values[0]) +
+    '","PrintAgentApiUrl":"' + JsonEscape(PrintAgentUrl) + '","PrintAgentPrinter":"' + JsonEscape(PrintAgentPage.Values[1]) +
+    '","PrintAgentToken":"' + JsonEscape(PrintAgentPage.Values[2]) +
     '","Usuario":"' + JsonEscape(UserPage.Values[0]) + '","Clave":"' + JsonEscape(UserPage.Values[1]) + '"}';
   if not SaveStringToFile(ExpandConstant('{tmp}\selection.json'), Utf8Encode(Json), False) then
     RaiseException('No se pudo guardar la seleccion temporal.');
@@ -170,6 +185,12 @@ begin
     'Direccion de la API existente', 'Indique la URL base HTTP/HTTPS del servidor.');
   UrlPage.Add('URL de la API:', False);
   UrlPage.Values[0] := 'http://localhost:5197';
+  PrintAgentPage := CreateInputQueryPage(UrlPage.ID, 'Agente de impresion',
+    'Configuracion para leer la cola de impresion', 'Indique una URL HTTPS, la impresora local y el token del agente.');
+  PrintAgentPage.Add('URL HTTPS de la API:', False);
+  PrintAgentPage.Values[0] := 'https://api.example.com/';
+  PrintAgentPage.Add('Nombre de la impresora:', False);
+  PrintAgentPage.Add('Token del agente:', True);
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
@@ -178,7 +199,8 @@ begin
     ((PageID = PortPage.ID) and not WizardIsComponentSelected('api')) or
     ((PageID = BackupPage.ID) and not WizardIsComponentSelected('api')) or
     ((PageID = UserPage.ID) and not WizardIsComponentSelected('api')) or
-    ((PageID = UrlPage.ID) and (not IsDesktopSelected or WizardIsComponentSelected('api')));
+    ((PageID = UrlPage.ID) and (not IsDesktopSelected or WizardIsComponentSelected('api'))) or
+    ((PageID = PrintAgentPage.ID) and not IsPrintAgentSelected);
 end;
 
 function ValidPort(Value: String): Boolean;
@@ -200,11 +222,21 @@ begin
     if (Ord(Value[Index]) < 32) or (Ord(Value[Index]) > 126) then Result := False;
 end;
 
+function ValidHttpsUrl(Value: String): Boolean;
+var
+  Url: String;
+begin
+  Url := Trim(Value);
+  Result := (Length(Url) >= 12) and
+    ((Pos('https://', LowerCase(Url)) = 1)) and
+    (Pos('@', Url) = 0) and (Pos('?', Url) = 0) and (Pos('#', Url) = 0);
+end;
+
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
   if CurPageID = wpSelectComponents then
-    Result := IsDesktopSelected or WizardIsComponentSelected('api');
+    Result := IsDesktopSelected or WizardIsComponentSelected('api') or IsPrintAgentSelected;
   if CurPageID = PortPage.ID then Result := ValidPort(PortPage.Values[0]);
   if CurPageID = DatabasePage.ID then begin
     if WizardIsComponentSelected('api\newdb') then Result := not FileExists(DatabasePage.Values[0])
@@ -213,7 +245,9 @@ begin
   if CurPageID = UserPage.ID then
     Result := ValidCredential(UserPage.Values[0]) and ValidCredential(UserPage.Values[1]) and (UserPage.Values[1] = UserPage.Values[2]);
   if CurPageID = BackupPage.ID then Result := Length(Trim(BackupPage.Values[0])) > 3;
-  if not Result then MsgBox('Revise la seleccion: el puerto debe estar entre 1 y 65535; base nueva no puede reemplazar un archivo existente; API sin base nueva requiere una base existente, la carpeta de respaldo debe ser valida y las claves deben coincidir.', mbError, MB_OK);
+  if CurPageID = PrintAgentPage.ID then
+    Result := ValidHttpsUrl(PrintAgentPage.Values[0]) and (Length(Trim(PrintAgentPage.Values[1])) > 0) and (Length(Trim(PrintAgentPage.Values[2])) > 0);
+  if not Result then MsgBox('Revise la seleccion: el puerto debe estar entre 1 y 65535; base nueva no puede reemplazar un archivo existente; API sin base nueva requiere una base existente, la carpeta de respaldo debe ser valida, las claves deben coincidir y el agente requiere URL HTTPS, impresora y token.', mbError, MB_OK);
 end;
 
 function RunPrerequisite(Name, Arguments: String): String;
@@ -235,7 +269,7 @@ begin
   WriteSelection;
   ExtractTemporaryFile('configure.ps1');
   if not Configure('Validate', False) then begin
-    Result := 'La configuracion no es valida. Revise puerto, perfil Wi-Fi, URL, ruta de base, carpeta de respaldo y credenciales.';
+    Result := 'La configuracion no es valida. Revise puerto, perfil Wi-Fi, URL, ruta de base, carpeta de respaldo, credenciales y datos del agente de impresion.';
     Exit;
   end;
   if IsDesktopSelected and

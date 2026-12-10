@@ -11,13 +11,27 @@ Set-StrictMode -Version Latest
 $selection = Get-Content $SelectionPath -Raw -Encoding UTF8 | ConvertFrom-Json
 
 function Test-Selection {
-    if (-not $selection.Desktop -and -not $selection.Api) { throw 'Seleccione escritorio o API.' }
+    if (-not $selection.Desktop -and -not $selection.Api -and -not $selection.PrintAgent) { throw 'Seleccione escritorio, API o agente de impresion.' }
     if ($selection.NewDatabase -and -not $selection.Api) { throw 'Base nueva requiere API local.' }
     if ($selection.Desktop) {
         $uri = $null
         if (-not [Uri]::TryCreate($selection.ApiUrl, [UriKind]::Absolute, [ref]$uri) -or
             $uri.Scheme -notin @('http', 'https') -or $uri.UserInfo -or $uri.Query -or $uri.Fragment -or
             $uri.AbsolutePath -ne '/') { throw 'Ingrese una URL base HTTP/HTTPS sin usuario, clave, ruta ni parametros.' }
+    }
+    if ($selection.PrintAgent) {
+        $agentUri = $null
+        if (-not [Uri]::TryCreate([string]$selection.PrintAgentApiUrl, [UriKind]::Absolute, [ref]$agentUri) -or
+            $agentUri.Scheme -ne 'https' -or $agentUri.UserInfo -or $agentUri.Query -or $agentUri.Fragment -or
+            $agentUri.AbsolutePath -ne '/') { throw 'El agente requiere URL HTTPS base sin usuario, clave, ruta ni parametros.' }
+        if ([string]::IsNullOrWhiteSpace([string]$selection.PrintAgentPrinter)) {
+            throw 'Ingrese el nombre de la impresora para el agente.'
+        }
+        if ([string]::IsNullOrWhiteSpace([string]$selection.PrintAgentToken)) {
+            throw 'Ingrese el token del agente de impresion.'
+        }
+        Test-CurrentUserTokenProtection
+        Test-CurrentUserAgentTaskConfiguration
     }
     if ($selection.Api) {
         $apiPort = 0
@@ -73,6 +87,27 @@ function Test-Selection {
     }
 }
 
+function Test-CurrentUserTokenProtection {
+    Add-Type -AssemblyName System.Security -ErrorAction Stop
+    $probe = [Text.Encoding]::UTF8.GetBytes('CarWash PrintAgent DPAPI probe')
+    $protectedProbe = [System.Security.Cryptography.ProtectedData]::Protect(
+        $probe, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser)
+    $restoredProbe = [System.Security.Cryptography.ProtectedData]::Unprotect(
+        $protectedProbe, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser)
+    if ([Convert]::ToBase64String($restoredProbe) -ne [Convert]::ToBase64String($probe)) {
+        throw 'No se pudo verificar la proteccion DPAPI para el usuario actual.'
+    }
+}
+
+function Test-CurrentUserAgentTaskConfiguration {
+    $currentUser = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+    if ([string]::IsNullOrWhiteSpace($currentUser)) {
+        throw 'No se pudo identificar la cuenta Windows actual para iniciar el agente.'
+    }
+    $null = New-ScheduledTaskPrincipal -UserId $currentUser -LogonType Interactive -RunLevel Limited
+    $null = New-ScheduledTaskTrigger -AtLogOn -User $currentUser
+}
+
 function Get-OwnedTask {
     $task = Get-ScheduledTask -TaskName 'CarWashApi' -ErrorAction SilentlyContinue
     if ($task) {
@@ -88,6 +123,14 @@ function Get-OwnedBackupTask {
         $_.Execute -eq (Join-Path $InstallDir 'Api\CarWashSeeder.exe') -and
         $_.Arguments -eq ('--backup "' + (Join-Path $InstallDir 'backup-settings.json') + '"')
     }).Count -eq 0) { throw 'CarWashBackup pertenece a otra instalacion.' }
+    return $task
+}
+
+function Get-OwnedPrintAgentTask {
+    $task = Get-ScheduledTask -TaskName 'CarWashPrintAgent' -ErrorAction SilentlyContinue
+    if ($task -and @($task.Actions | Where-Object {
+        $_.Execute -eq (Join-Path $InstallDir 'PrintAgent\Carwash.PrintAgent.exe')
+    }).Count -eq 0) { throw 'CarWashPrintAgent pertenece a otra instalacion.' }
     return $task
 }
 
@@ -113,6 +156,14 @@ if ($Mode -eq 'Stop') {
             throw "El puerto $($selection.ApiPort) esta ocupado por otra aplicacion. No se continuara."
         }
     }
+    if ($selection.PrintAgent) {
+        $printTask = Get-OwnedPrintAgentTask
+        if ($printTask) { Stop-ScheduledTask -TaskName 'CarWashPrintAgent' }
+        $printAgentExe = Join-Path $InstallDir 'PrintAgent\Carwash.PrintAgent.exe'
+        Get-CimInstance Win32_Process -Filter "Name = 'Carwash.PrintAgent.exe'" |
+            Where-Object { $_.ExecutablePath -eq $printAgentExe } |
+            ForEach-Object { Stop-Process -Id $_.ProcessId -ErrorAction Stop }
+    }
     return
 }
 
@@ -130,6 +181,7 @@ try {
         InstallDir = [IO.Path]::GetFullPath($InstallDir).TrimEnd('\')
         Desktop = ($selection.Desktop -or (Test-Path (Join-Path $InstallDir 'Desktop\CarWash.exe')))
         Api = ($selection.Api -or (Test-Path (Join-Path $InstallDir 'Api\Carwash.API.exe')))
+        PrintAgent = ($selection.PrintAgent -or (Test-Path (Join-Path $InstallDir 'PrintAgent\Carwash.PrintAgent.exe')))
         ApiPort = 0
         DatabasePath = ''
         BackupDirectory = ''
@@ -155,6 +207,43 @@ try {
         $runtime = $desktopConfig.ImportNode($template.configuration.runtime, $true)
         $null = $desktopConfig.configuration.ReplaceChild($runtime, $desktopConfig.configuration.runtime)
         $desktopConfig.Save($path)
+    }
+    if ($selection.PrintAgent) {
+        $printAgentDir = Join-Path $InstallDir 'PrintAgent'
+        $printAgentExe = Join-Path $printAgentDir 'Carwash.PrintAgent.exe'
+        if (-not (Test-Path -LiteralPath $printAgentExe -PathType Leaf)) {
+            throw 'No se encontro Carwash.PrintAgent.exe en la instalacion.'
+        }
+        $null = Get-OwnedPrintAgentTask
+        $agentUri = ([Uri][string]$selection.PrintAgentApiUrl).AbsoluteUri
+        $agentUserDir = Join-Path $env:LOCALAPPDATA 'CarWash\PrintAgent'
+        if (-not (Test-Path -LiteralPath $agentUserDir -PathType Container)) {
+            $null = New-Item -ItemType Directory -Path $agentUserDir -Force
+        }
+        $agentSettings = @{
+            Agent = @{
+                ApiBaseUrl = $agentUri
+                PrinterName = ([string]$selection.PrintAgentPrinter).Trim()
+                PollIntervalSeconds = 1
+                MaximumPaperWidthMm = 60
+            }
+        }
+        $agentSettings | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $agentUserDir 'appsettings.json') -Encoding UTF8
+        $tokenBytes = [Text.Encoding]::UTF8.GetBytes(([string]$selection.PrintAgentToken).Trim())
+        Add-Type -AssemblyName System.Security -ErrorAction Stop
+        $protected = [System.Security.Cryptography.ProtectedData]::Protect($tokenBytes, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser)
+        [IO.File]::WriteAllBytes((Join-Path $agentUserDir 'credential.bin'), $protected)
+        $currentUser = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+        $printPrincipal = New-ScheduledTaskPrincipal -UserId $currentUser -LogonType Interactive -RunLevel Limited
+        $printAction = New-ScheduledTaskAction -Execute $printAgentExe -WorkingDirectory $printAgentDir
+        $printTrigger = New-ScheduledTaskTrigger -AtLogOn -User $currentUser
+        $printSettings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable `
+            -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+        $null = Register-ScheduledTask -TaskName 'CarWashPrintAgent' -Action $printAction -Trigger $printTrigger -Principal $printPrincipal `
+            -Settings $printSettings -Description 'CarWash Print Agent (cola de impresion remota)' -Force
+        if (-not $SkipStart) {
+            Start-ScheduledTask -TaskName 'CarWashPrintAgent'
+        }
     }
     if ($selection.Api) {
         $apiDir = Join-Path $InstallDir 'Api'

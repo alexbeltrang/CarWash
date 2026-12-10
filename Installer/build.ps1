@@ -39,6 +39,7 @@ if ($isApiOnly) {
 }
 $mobile = [IO.Path]::GetFullPath((Join-Path $root '..\CarWash.Mobile'))
 $apiProject = [IO.Path]::GetFullPath((Join-Path $root '..\CarWashApi\Carwash.API.csproj'))
+$printAgentProject = [IO.Path]::GetFullPath((Join-Path $root '..\CarWashApi\Carwash.PrintAgent\Carwash.PrintAgent.csproj'))
 $api = Join-Path $staging 'api'
 if (Test-Path $api) { Remove-Item $api -Recurse -Force }
 dotnet publish $apiProject -c Release -r win-x64 --self-contained true -o $api `
@@ -48,6 +49,14 @@ dotnet publish "$mobile\installer\seeder\CarWashSeeder.csproj" -c Release -r win
     --artifacts-path "$staging\obj\seeder" --verbosity quiet
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo publicar el sembrador.' }
 if (Test-Path "$api\publish") { Remove-Item "$api\publish" -Recurse -Force }
+$printAgent = Join-Path $staging 'printagent'
+if (Test-Path $printAgent) { Remove-Item $printAgent -Recurse -Force }
+if (-not $isApiOnly) {
+    dotnet publish $printAgentProject -c Release -r win-x64 --self-contained true -o $printAgent `
+        --artifacts-path "$staging\obj\printagent" --verbosity quiet
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo publicar Carwash.PrintAgent.' }
+    if (Test-Path "$printAgent\publish") { Remove-Item "$printAgent\publish" -Recurse -Force }
+}
 Get-ChildItem $api -Recurse -File | Where-Object {
     ($_.Extension -eq '.json' -and $_.Name -notmatch '\.(deps|runtimeconfig)\.json$') -or
     $_.Name -match '\.(db|sqlite|sqlite3)(-wal|-shm|-journal)?$' -or $_.Extension -in @('.pfx', '.p12', '.key', '.pem')
@@ -90,6 +99,7 @@ if (-not $isApiOnly) {
 $runtimeFiles = @(Get-ChildItem $api -Recurse -File | Where-Object { $_.Extension -ne '.pdb' })
 if (-not $isApiOnly) {
     $runtimeFiles += @(Get-ChildItem $desktop -File | Where-Object { $_.Extension -in @('.exe', '.dll', '.config') })
+    $runtimeFiles += @(Get-ChildItem $printAgent -File | Where-Object { $_.Extension -ne '.pdb' })
 }
 $manifest = @($runtimeFiles | ForEach-Object {
     [ordered]@{ File = $_.FullName.Substring($staging.Length + 1); SHA256 = (Get-FileHash $_.FullName).Hash }

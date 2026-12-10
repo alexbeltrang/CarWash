@@ -47,6 +47,7 @@ try {
 $metadataPath = Join-Path $InstallDir 'installation.json'
 $hasDesktop = Test-Path (Join-Path $InstallDir 'Desktop\CarWash.exe')
 $hasApi = Test-Path (Join-Path $InstallDir 'Api\Carwash.API.exe')
+$hasPrintAgent = Test-Path (Join-Path $InstallDir 'PrintAgent\Carwash.PrintAgent.exe')
 $database = $null
 $createdDirectories = @()
 if (Test-Path -LiteralPath $metadataPath) {
@@ -54,6 +55,7 @@ if (Test-Path -LiteralPath $metadataPath) {
     if ($metadata.InstallDir -ne $InstallDir) { throw 'El registro de instalacion pertenece a otra ruta.' }
     $hasDesktop = $hasDesktop -or $metadata.Desktop
     $hasApi = $hasApi -or $metadata.Api
+    $hasPrintAgent = $hasPrintAgent -or $metadata.PrintAgent
     $database = $metadata.DatabasePath
     $createdDirectories = @($metadata.CreatedDirectories)
 } elseif (-not (Test-Path (Join-Path $InstallDir 'payload-manifest.json'))) {
@@ -61,8 +63,11 @@ if (Test-Path -LiteralPath $metadataPath) {
 }
 $apiDir = Join-Path $InstallDir 'Api'
 $apiExe = Join-Path $apiDir 'Carwash.API.exe'
+$printAgentDir = Join-Path $InstallDir 'PrintAgent'
+$printAgentExe = Join-Path $printAgentDir 'Carwash.PrintAgent.exe'
 $task = $null
 $backupTask = $null
+$printTask = $null
 if ($hasApi) {
     $backupTask = Get-ScheduledTask -TaskName 'CarWashBackup' -ErrorAction SilentlyContinue
     if ($backupTask -and @($backupTask.Actions | Where-Object {
@@ -90,14 +95,27 @@ if ($hasApi) {
         if (-not [IO.Path]::IsPathRooted($database)) { $database = Join-Path $apiDir $database }
     }
 }
+if ($hasPrintAgent) {
+    $printTask = Get-ScheduledTask -TaskName 'CarWashPrintAgent' -ErrorAction SilentlyContinue
+    if ($printTask -and @($printTask.Actions | Where-Object {
+        $_.Execute -eq $printAgentExe
+    }).Count -eq 0) { throw 'Otra instalacion usa CarWashPrintAgent; no se modificara su tarea.' }
+}
 
-$trees = @('Desktop', 'Api', 'Templates' | ForEach-Object { Join-Path $InstallDir $_ })
+$trees = @('Desktop', 'Api', 'Templates', 'PrintAgent' | ForEach-Object { Join-Path $InstallDir $_ })
 if ($hasApi) { $trees += Join-Path $env:ProgramData 'SplashCar' }
 if ($hasDesktop) {
     foreach ($profile in Get-CimInstance Win32_UserProfile -Filter 'Special = FALSE') {
         if ($profile.LocalPath) {
             $trees += Join-Path $profile.LocalPath 'AppData\Local\CarWash'
             $trees += Join-Path $profile.LocalPath 'AppData\Roaming\CarWash'
+        }
+    }
+}
+if ($hasPrintAgent -and -not $hasDesktop) {
+    foreach ($profile in Get-CimInstance Win32_UserProfile -Filter 'Special = FALSE') {
+        if ($profile.LocalPath) {
+            $trees += Join-Path $profile.LocalPath 'AppData\Local\CarWash\PrintAgent'
         }
     }
 }
@@ -117,15 +135,20 @@ $processes = @(Get-CimInstance Win32_Process)
 if ($hasApi -and @($processes | Where-Object {
     $_.Name -eq 'Carwash.API.exe' -and $_.ExecutablePath -ne $apiExe
 }).Count -gt 0) { throw 'Hay otra API CarWash activa; revise datos compartidos antes de desinstalar.' }
+if ($hasPrintAgent -and @($processes | Where-Object {
+    $_.Name -eq 'Carwash.PrintAgent.exe' -and $_.ExecutablePath -ne $printAgentExe
+}).Count -gt 0) { throw 'Hay otro PrintAgent activo; revise instalaciones antes de desinstalar.' }
 if ($backupTask -and $backupTask.State -eq 'Running') { Stop-ScheduledTask -TaskName 'CarWashBackup' }
 if ($task -and $task.State -eq 'Running') { Stop-ScheduledTask -TaskName 'CarWashApi' }
+if ($printTask -and $printTask.State -eq 'Running') { Stop-ScheduledTask -TaskName 'CarWashPrintAgent' }
 foreach ($process in ($processes | Sort-Object @{ Expression = { if ($_.Name -match '^(powershell|pwsh)\.exe$') { 0 } else { 1 } } })) {
     if ($process.ExecutablePath -eq (Join-Path $InstallDir 'Desktop\CarWash.exe') -or
         ($hasApi -and ($process.ExecutablePath -eq $apiExe -or
         ($process.ExecutablePath -eq (Join-Path $apiDir 'CarWashSeeder.exe') -and
          $process.CommandLine -match [regex]::Escape((Join-Path $InstallDir 'backup-settings.json'))) -or
         ($process.Name -match '^(powershell|pwsh)\.exe$' -and
-         $process.CommandLine -match ('-File\s+"' + [regex]::Escape((Join-Path $apiDir 'run-api.ps1')) + '"(?:\s|$)'))))) {
+         $process.CommandLine -match ('-File\s+"' + [regex]::Escape((Join-Path $apiDir 'run-api.ps1')) + '"(?:\s|$)'))) -or
+        ($hasPrintAgent -and $process.ExecutablePath -eq $printAgentExe)) {
         $stopErrors = @()
         $stopped = Stop-Process -Id $process.ProcessId -Force -PassThru -ErrorAction SilentlyContinue -ErrorVariable stopErrors
         if ($stopErrors -and (Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue)) {
@@ -136,6 +159,7 @@ foreach ($process in ($processes | Sort-Object @{ Expression = { if ($_.Name -ma
 }
 if ($task) { Unregister-ScheduledTask -TaskName 'CarWashApi' -Confirm:$false }
 if ($backupTask) { Unregister-ScheduledTask -TaskName 'CarWashBackup' -Confirm:$false }
+if ($printTask) { Unregister-ScheduledTask -TaskName 'CarWashPrintAgent' -Confirm:$false }
 if ($hasApi) {
     Get-NetFirewallRule -DisplayName 'CarWash API LAN' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
 }
