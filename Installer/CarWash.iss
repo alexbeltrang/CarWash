@@ -8,7 +8,7 @@
   #define SetupAppName "CarWash"
   #define SetupOutputBaseFilename "CarWash-Setup-x64"
 #endif
-#define AppVersion "1.1.1"
+#define AppVersion "1.1.3"
 
 [Setup]
 AppId={{D6E4A1A7-38C2-43E3-8A89-C954D7AE2D23}
@@ -78,6 +78,11 @@ Source: "staging\payload-manifest.json"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{group}\CarWash"; Filename: "{app}\Desktop\CarWash.exe"; WorkingDir: "{app}\Desktop"; Components: desktop
 Name: "{autodesktop}\CarWash"; Filename: "{app}\Desktop\CarWash.exe"; WorkingDir: "{app}\Desktop"; Components: desktop
+#endif
+
+#if ApiOnly == "0"
+[Run]
+Filename: "{app}\Desktop\CarWash.exe"; Description: "Iniciar CarWash ahora para anclarlo a la barra de tareas"; WorkingDir: "{app}\Desktop"; Components: desktop; Check: ShouldLaunchCarWash; Flags: postinstall nowait skipifsilent
 #endif
 
 [UninstallDelete]
@@ -160,6 +165,11 @@ begin
   Result := Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Arguments, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
 end;
 
+function ShouldLaunchCarWash: Boolean;
+begin
+  Result := not RestartPending;
+end;
+
 procedure InitializeWizard;
 begin
   PortPage := CreateInputQueryPage(wpSelectComponents, 'Puerto de la API',
@@ -192,6 +202,21 @@ begin
   PrintAgentPage.Add('Nombre de la impresora:', False);
   PrintAgentPage.Add('Token del agente:', True);
 end;
+
+#if ApiOnly == "0"
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = wpFinished) and IsDesktopSelected then begin
+    if RestartPending then
+      WizardForm.FinishedLabel.Caption :=
+        'CarWash se agrego al escritorio y al menu Inicio. Reinicie Windows antes de iniciar la aplicacion. Luego haga clic derecho en CarWash desde Inicio y elija Anclar a la barra de tareas.'
+    else
+      WizardForm.FinishedLabel.Caption :=
+        'CarWash se agrego al escritorio y al menu Inicio.'#13#10#13#10 +
+        'Para anclarlo a la barra de tareas, deje marcada la opcion para iniciar CarWash. Cuando se abra, haga clic derecho en su icono de la barra y elija Anclar a la barra de tareas. Tambien puede buscar CarWash en Inicio y anclarlo desde su menu contextual. Windows requiere que el usuario realice esta accion.';
+  end;
+end;
+#endif
 
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin

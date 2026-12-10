@@ -1,6 +1,16 @@
 #requires -Version 5.1
 param([switch] $VerifyPayload, [switch] $ApiOnly)
 $ErrorActionPreference = 'Stop'
+$uninstallTokens = $null
+$uninstallParseErrors = $null
+[void][System.Management.Automation.Language.Parser]::ParseFile(
+    (Join-Path $PSScriptRoot 'uninstall.ps1'),
+    [ref]$uninstallTokens,
+    [ref]$uninstallParseErrors)
+if ($uninstallParseErrors.Count -gt 0) {
+    throw "uninstall.ps1 tiene errores de sintaxis: $($uninstallParseErrors -join '; ')"
+}
+Write-Output 'PASS: uninstall.ps1 se analiza sin errores en Windows PowerShell.'
 $folder = Join-Path ([IO.Path]::GetTempPath()) ('CarWash.SetupTests-' + [guid]::NewGuid().ToString('N'))
 $null = New-Item $folder -ItemType Directory
 try {
@@ -243,8 +253,9 @@ try {
                 $junction = "$install\Desktop\linked"
                 if ($case -eq 'junction') { $null = New-Item $junction -ItemType Junction -Target $shared }
                 $failed = $false
+                $uninstallFailure = $null
                 try { & "$PSScriptRoot\uninstall.ps1" -InstallDir $install | Out-Null }
-                catch { $failed = $true }
+                catch { $failed = $true; $uninstallFailure = $_.Exception.ToString() + "`r`n" + $_.ScriptStackTrace }
                 if ($case -in @('foreign-task', 'foreign-backup', 'junction')) {
                     $expectedLogError = switch ($case) {
                         'foreign-task' { 'Otra instalacion usa CarWashApi' }
@@ -259,12 +270,27 @@ try {
                         throw 'Limpieza debe rechazar otra tarea/enlaces sin efectos laterales.'
                     }
                 } else {
+                    $cleanupState = [ordered]@{
+                        Failed = $failed
+                        DesktopExists = Test-Path "$install\Desktop"
+                        ApiExists = Test-Path "$install\Api"
+                        TemplatesExists = Test-Path "$install\Templates"
+                        InstallationMetadataExists = Test-Path "$install\installation.json"
+                        LocalUserDataExists = Test-Path $local
+                        RoamingUserDataExists = Test-Path $roaming
+                        EmptyParentExists = Test-Path $emptyParent
+                        DesktopProcessNotStopped = $fixture.Stopped -notcontains 111
+                        ForeignProcessWasStopped = $fixture.Stopped -contains 333
+                        UninstallerMissing = -not (Test-Path "$install\unins000.exe")
+                        UninstallLogRemains = Test-Path "$install\uninstall.log"
+                        Failure = $uninstallFailure
+                    }
                     if ($failed -or (Test-Path "$install\Desktop") -or (Test-Path "$install\Api") -or
                         (Test-Path "$install\Templates") -or (Test-Path "$install\installation.json") -or
                         (Test-Path $local) -or (Test-Path $roaming) -or (Test-Path $emptyParent) -or $fixture.Stopped -notcontains 111 -or
                         $fixture.Stopped -contains 333 -or -not (Test-Path "$install\unins000.exe") -or
                         (Test-Path "$install\uninstall.log")) {
-                        throw 'Limpieza de carpetas/procesos propios incorrecta.'
+                        throw "Limpieza de carpetas/procesos propios incorrecta en caso '$case': $($cleanupState | ConvertTo-Json -Compress)."
                     }
                     if ($case -in @('complete', 'ready-task', 'missing-metadata-database')) {
                         if ((Test-Path $databasePath) -or (Test-Path ($databasePath + '-wal')) -or

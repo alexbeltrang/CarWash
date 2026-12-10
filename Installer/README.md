@@ -60,6 +60,12 @@ los prerrequisitos del escritorio; la API-only usa la API autocontenida y no
 instala los runtimes exclusivos del escritorio. El cliente se ejecuta como
 usuario normal.
 
+Desde la version 1.1.2, al seleccionar el componente de escritorio, el instalador crea accesos en el
+escritorio y el menu Inicio. La pantalla final permite iniciar CarWash y muestra
+como anclarlo manualmente a la barra de tareas. Windows requiere que el usuario
+confirme ese anclaje; el instalador no cambia la politica ni el diseno de la
+barra de tareas.
+
 El ejecutable `CarWash-API-Setup-x64.exe` es para este destino y no instala el
 cliente de escritorio ni crea accesos directos. La API sigue usando Kestrel,
 tareas programadas y el firewall privado existente; IIS no es necesario.
@@ -161,6 +167,9 @@ Comprueba selecciones, configuracion conservada, hashes, esquema vacio y
 autenticacion de una API temporal con administrador sintetico; no registra tareas,
 no envia mensajes ni toca bases reales. La prueba compilada existente de escritorio
 verifica SQLite x64 y expansion de la ruta local en un directorio temporal.
+Tambien analiza `uninstall.ps1` con el parser de Windows PowerShell antes de probar
+la limpieza de instalaciones desechables. La version 1.1.3 corrige el error de
+sintaxis que hacia abortar la desinstalacion antes de iniciar la limpieza.
 La instalacion, reinicio, actualizacion y desinstalacion completas deben probarse
 en una VM Windows limpia. No ejecutar el instalador sobre el servidor operativo
 solo para probarlo.

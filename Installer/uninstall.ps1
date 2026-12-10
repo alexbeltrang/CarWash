@@ -142,13 +142,17 @@ if ($backupTask -and $backupTask.State -eq 'Running') { Stop-ScheduledTask -Task
 if ($task -and $task.State -eq 'Running') { Stop-ScheduledTask -TaskName 'CarWashApi' }
 if ($printTask -and $printTask.State -eq 'Running') { Stop-ScheduledTask -TaskName 'CarWashPrintAgent' }
 foreach ($process in ($processes | Sort-Object @{ Expression = { if ($_.Name -match '^(powershell|pwsh)\.exe$') { 0 } else { 1 } } })) {
-    if ($process.ExecutablePath -eq (Join-Path $InstallDir 'Desktop\CarWash.exe') -or
-        ($hasApi -and ($process.ExecutablePath -eq $apiExe -or
-        ($process.ExecutablePath -eq (Join-Path $apiDir 'CarWashSeeder.exe') -and
-         $process.CommandLine -match [regex]::Escape((Join-Path $InstallDir 'backup-settings.json'))) -or
-        ($process.Name -match '^(powershell|pwsh)\.exe$' -and
-         $process.CommandLine -match ('-File\s+"' + [regex]::Escape((Join-Path $apiDir 'run-api.ps1')) + '"(?:\s|$)'))) -or
-        ($hasPrintAgent -and $process.ExecutablePath -eq $printAgentExe)) {
+    $isDesktopProcess = $process.ExecutablePath -eq (Join-Path $InstallDir 'Desktop\CarWash.exe')
+    $isApiProcess = $hasApi -and ($process.ExecutablePath -eq $apiExe)
+    $isBackupProcess = $hasApi -and
+        ($process.ExecutablePath -eq (Join-Path $apiDir 'CarWashSeeder.exe')) -and
+        ($process.CommandLine -match [regex]::Escape((Join-Path $InstallDir 'backup-settings.json')))
+    $isApiLauncherProcess = $hasApi -and
+        ($process.Name -match '^(powershell|pwsh)\.exe$') -and
+        ($process.CommandLine -match ('-File\s+"' + [regex]::Escape((Join-Path $apiDir 'run-api.ps1')) + '"(?:\s|$)'))
+    $isPrintAgentProcess = $hasPrintAgent -and ($process.ExecutablePath -eq $printAgentExe)
+    if ($isDesktopProcess -or $isApiProcess -or $isBackupProcess -or
+        $isApiLauncherProcess -or $isPrintAgentProcess) {
         $stopErrors = @()
         $stopped = Stop-Process -Id $process.ProcessId -Force -PassThru -ErrorAction SilentlyContinue -ErrorVariable stopErrors
         if ($stopErrors -and (Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue)) {
